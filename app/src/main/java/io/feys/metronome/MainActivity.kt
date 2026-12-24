@@ -45,7 +45,6 @@ class MainActivity : Activity() {
     private val subViews = mutableListOf<Pair<Subdivision, TextView>>()
     private val timerViews = mutableListOf<Pair<Int, TextView>>()
     private var customTimerChip: TextView? = null
-    private val soundViews = mutableListOf<Pair<SoundProfile, TextView>>()
 
     private val stateListener: (MetronomeState) -> Unit = { st -> renderState(st) }
 
@@ -212,16 +211,6 @@ class MainActivity : Activity() {
         customChip.setOnClickListener { showCustomTimerDialog() }
         timerRow.addView(customChip)
         customTimerChip = customChip
-
-        val soundRow = findViewById<LinearLayout>(R.id.row_sound_chips)
-        soundRow.removeAllViews()
-        soundViews.clear()
-        for ((idx, sp) in SoundProfile.entries.withIndex()) {
-            val tv = createChip(sp.shortLabel, weight = 1f, marginStartDp = if (idx > 0) 6 else 0)
-            tv.setOnClickListener { MetronomeController.setSoundProfile(this, sp) }
-            soundRow.addView(tv)
-            soundViews.add(sp to tv)
-        }
     }
 
     private fun createChip(label: String, weight: Float, marginStartDp: Int): TextView =
@@ -280,7 +269,7 @@ class MainActivity : Activity() {
 
         suppressSeekSync = true
         val bpmSeek = findViewById<SeekBar>(R.id.seek_main_bpm)
-        val bpmProg = (state.bpm - 30).coerceIn(0, 270)
+        val bpmProg = (state.bpm - 30).coerceIn(0, 170)
         if (bpmSeek.progress != bpmProg) bpmSeek.progress = bpmProg
 
         val volSeek = findViewById<SeekBar>(R.id.seek_main_volume)
@@ -305,9 +294,6 @@ class MainActivity : Activity() {
             val isCustom = state.timerDurationSec > 0 && !matchedQuickTimer
             chip.text = if (isCustom) formatTimerShort(state.timerDurationSec) else "自定义"
             UiHelper.styleChip(this, chip, isCustom, accentHex = "#3FB950")
-        }
-        for ((sp, tv) in soundViews) {
-            UiHelper.styleChip(this, tv, sp == state.soundProfile)
         }
 
         renderPresetsList(state)

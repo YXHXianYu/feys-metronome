@@ -9,7 +9,7 @@ class MetronomeStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun loadInitialState(): MetronomeState {
-        val bpm = prefs.getInt(KEY_BPM, 120).coerceIn(30, 300)
+        val bpm = prefs.getInt(KEY_BPM, 120).coerceIn(30, 200)
         val beats = prefs.getInt(KEY_BEATS, 4).coerceIn(1, 12)
         val unit = prefs.getInt(KEY_BEAT_UNIT, 4)
         val sub = Subdivision.fromSteps(prefs.getInt(KEY_SUBDIVISION, 1))
@@ -62,7 +62,7 @@ class MetronomeStore(context: Context) {
                     MetronomePreset(
                         id = o.optString("id", UUID.randomUUID().toString()),
                         name = o.optString("name", "预设"),
-                        bpm = o.optInt("bpm", 120).coerceIn(30, 300),
+                        bpm = o.optInt("bpm", 120).coerceIn(30, 200),
                         beatsPerBar = beats,
                         beatUnit = o.optInt("unit", 4),
                         subdivision = Subdivision.fromSteps(o.optInt("sub", 1)),

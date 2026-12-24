@@ -131,7 +131,7 @@ class MetronomeService : Service() {
     private fun formatNotifText(state: MetronomeState): String {
         val status = if (state.isPlaying) "播放中" else "已暂停"
         val timerPart = if (state.timerDurationSec > 0) " · 剩余 ${formatCountdown(state.timerRemainingSec)}" else ""
-        return "${state.bpm} BPM · ${state.meterLabel} (${state.subdivision.shortLabel}) · $status$timerPart"
+        return "${state.bpm} BPM · ${state.meterLabel} (${state.subdivision.label}) · $status$timerPart"
     }
 
     private fun buildNotification(state: MetronomeState): Notification {

@@ -33,13 +33,10 @@ enum class Subdivision(val stepsPerBeat: Int, val label: String, val shortLabel:
 }
 
 enum class SoundProfile(val id: String, val label: String, val shortLabel: String) {
-    WOODBLOCK("woodblock", "木鱼 Wood", "木鱼"),
-    DIGITAL("digital", "电子 Click", "电子"),
-    MECHANICAL("mechanical", "机械节拍", "机械"),
-    RIMSTICK("rimstick", "鼓棒 Stick", "鼓棒");
+    WOODBLOCK("woodblock", "木鱼", "木鱼");
 
     companion object {
-        fun fromId(id: String?): SoundProfile = entries.firstOrNull { it.id == id } ?: WOODBLOCK
+        fun fromId(id: String?): SoundProfile = WOODBLOCK
     }
 }
 

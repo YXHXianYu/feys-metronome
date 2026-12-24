@@ -157,7 +157,7 @@ class MetronomeAudioEngine(
         try {
             track.play()
             while (running) {
-                val curBpm = bpm.coerceIn(30, 300)
+                val curBpm = bpm.coerceIn(30, 200)
                 val curBeats = beatsPerBar.coerceIn(1, 12)
                 val curLevels = beatLevels
                 val curSub = subdivision

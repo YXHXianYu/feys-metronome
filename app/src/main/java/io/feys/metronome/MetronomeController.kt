@@ -145,7 +145,7 @@ object MetronomeController {
 
     fun setBpm(context: Context, bpm: Int) {
         ensureInitialized(context)
-        val clamped = bpm.coerceIn(30, 300)
+        val clamped = bpm.coerceIn(30, 200)
         if (clamped == state.bpm) return
         engine.bpm = clamped
         updateState(persist = true) { it.copy(bpm = clamped) }
@@ -173,7 +173,7 @@ object MetronomeController {
         val intervals = tapTimestamps.size - 1
         if (spanMs <= 0L) return null
         val avgMs = spanMs.toDouble() / intervals.toDouble()
-        val detected = (60_000.0 / avgMs).roundToInt().coerceIn(30, 300)
+        val detected = (60_000.0 / avgMs).roundToInt().coerceIn(30, 200)
         setBpm(context, detected)
         return detected
     }

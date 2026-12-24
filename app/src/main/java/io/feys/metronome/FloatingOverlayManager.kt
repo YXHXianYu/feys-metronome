@@ -32,6 +32,7 @@ class FloatingOverlayManager(
 
     private var cardRoot: View? = null
     private var cardParams: WindowManager.LayoutParams? = null
+    private val cardSubChips = mutableListOf<Pair<Subdivision, TextView>>()
 
     private var expanded = false
     private var dockRight = store.isOverlayDockRight()
@@ -340,17 +341,31 @@ class FloatingOverlayManager(
         val btnP5 = card.findViewById<TextView>(R.id.btn_ov_p5)
         val btnTap = card.findViewById<TextView>(R.id.btn_ov_tap)
         val btnTimer = card.findViewById<TextView>(R.id.btn_ov_timer)
-        val btnMeter = card.findViewById<TextView>(R.id.btn_ov_meter)
-        val btnSub = card.findViewById<TextView>(R.id.btn_ov_sub)
-        val btnSound = card.findViewById<TextView>(R.id.btn_ov_sound)
         val btnPlay = card.findViewById<TextView>(R.id.btn_ov_play)
+        val subRow = card.findViewById<LinearLayout>(R.id.row_ov_sub_chips)
         val seekBpm = card.findViewById<SeekBar>(R.id.seek_ov_bpm)
         val seekVol = card.findViewById<SeekBar>(R.id.seek_ov_volume)
 
-        listOf(btnM5, btnM1, btnP1, btnP5, btnTimer, btnMeter, btnSub, btnSound).forEach {
+        listOf(btnM5, btnM1, btnP1, btnP5, btnTimer).forEach {
             UiHelper.styleButton(context, it, "#16FFFFFF", "#22FFFFFF", 7)
         }
         UiHelper.styleButton(context, btnTap, "#26F5A623", "#66F5A623", 7)
+
+        subRow.removeAllViews()
+        cardSubChips.clear()
+        for ((idx, sub) in Subdivision.entries.withIndex()) {
+            val chip = TextView(context).apply {
+                text = sub.label
+                textSize = 11f
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(0, dp(26), 1f).apply {
+                    if (idx > 0) marginStart = dp(4)
+                }
+                setOnClickListener { MetronomeController.setSubdivision(context, sub) }
+            }
+            subRow.addView(chip)
+            cardSubChips.add(sub to chip)
+        }
 
         btnM5.setOnClickListener { MetronomeController.adjustBpm(context, -5) }
         btnM1.setOnClickListener { MetronomeController.adjustBpm(context, -1) }
@@ -362,13 +377,6 @@ class FloatingOverlayManager(
         btnTimer.setOnLongClickListener {
             MetronomeController.resetTimer(context)
             true
-        }
-        btnMeter.setOnClickListener { MetronomeController.cycleMeter(context) }
-        btnSub.setOnClickListener { MetronomeController.cycleSubdivision(context) }
-        btnSound.setOnClickListener {
-            val all = SoundProfile.entries
-            val next = all[(lastState.soundProfile.ordinal + 1) % all.size]
-            MetronomeController.setSoundProfile(context, next)
         }
 
         seekBpm.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -504,7 +512,7 @@ class FloatingOverlayManager(
         val seekBpm = card.findViewById<SeekBar>(R.id.seek_ov_bpm)
         val seekVol = card.findViewById<SeekBar>(R.id.seek_ov_volume)
         suppressSeekSync = true
-        val bpmProg = (state.bpm - 30).coerceIn(0, 270)
+        val bpmProg = (state.bpm - 30).coerceIn(0, 170)
         if (seekBpm.progress != bpmProg) seekBpm.progress = bpmProg
         val volProg = (state.volume * 100f).toInt().coerceIn(0, 100)
         if (seekVol.progress != volProg) seekVol.progress = volProg
@@ -528,9 +536,9 @@ class FloatingOverlayManager(
             UiHelper.styleButton(context, btnTimer, "#16FFFFFF", "#22FFFFFF", 7)
         }
 
-        card.findViewById<TextView>(R.id.btn_ov_meter).text = state.meterLabel
-        card.findViewById<TextView>(R.id.btn_ov_sub).text = state.subdivision.shortLabel
-        card.findViewById<TextView>(R.id.btn_ov_sound).text = state.soundProfile.shortLabel
+        for ((sub, chip) in cardSubChips) {
+            UiHelper.styleChip(context, chip, sub == state.subdivision)
+        }
 
         // Render compact presets row
         val presetsRow = card.findViewById<LinearLayout>(R.id.row_ov_presets)
@@ -570,6 +578,7 @@ class FloatingOverlayManager(
         }
         cardRoot = null
         cardParams = null
+        cardSubChips.clear()
         if (showPillAfter) {
             pillRoot?.visibility = View.VISIBLE
             updatePillUi(lastState)
