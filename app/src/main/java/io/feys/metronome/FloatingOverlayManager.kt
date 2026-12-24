@@ -19,7 +19,8 @@ import kotlin.math.abs
 
 class FloatingOverlayManager(
     private val context: Context,
-    private val store: MetronomeStore
+    private val store: MetronomeStore,
+    private val onCloseApp: () -> Unit
 ) {
     private val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
 
@@ -114,8 +115,8 @@ class FloatingOverlayManager(
     }
 
     private fun createPill() {
-        val pillW = dp(38)
-        val pillH = dp(96)
+        val pillW = dp(30)
+        val pillH = dp(82)
         val sw = screenW()
         val sh = screenH()
 
@@ -136,21 +137,21 @@ class FloatingOverlayManager(
         }
 
         val led = View(context).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(8), dp(8)).apply {
-                bottomMargin = dp(4)
+            layoutParams = LinearLayout.LayoutParams(dp(6), dp(6)).apply {
+                bottomMargin = dp(3)
             }
             background = UiHelper.circleBg(Color.parseColor("#559AA3B2"))
         }
         val bpmTv = TextView(context).apply {
             text = "${lastState.bpm}"
-            textSize = 11f
+            textSize = 9.5f
             setTextColor(Color.parseColor("#FFE6E8EC"))
             gravity = Gravity.CENTER
             paint.isFakeBoldText = true
         }
         val timerTv = TextView(context).apply {
             text = ""
-            textSize = 8.5f
+            textSize = 7.5f
             setTextColor(Color.parseColor("#FFF5A623"))
             gravity = Gravity.CENTER
             visibility = View.GONE
@@ -160,7 +161,7 @@ class FloatingOverlayManager(
         topZone.addView(timerTv)
 
         val divider = View(context).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(22), dp(1)).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(16), dp(1)).apply {
                 topMargin = dp(2)
                 bottomMargin = dp(2)
             }
@@ -170,11 +171,11 @@ class FloatingOverlayManager(
         val playTv = TextView(context).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(26)
+                dp(22)
             )
             gravity = Gravity.CENTER
             text = "▶"
-            textSize = 11f
+            textSize = 10f
             setTextColor(Color.parseColor("#FF3FB950"))
         }
 
@@ -247,7 +248,7 @@ class FloatingOverlayManager(
                     val dy = (ev.rawY - downRawY).toInt()
                     if (!dragged && (abs(dx) > dp(8) || abs(dy) > dp(8))) {
                         dragged = true
-                        pillContainer.alpha = 0.78f
+                        pillContainer.alpha = 0.88f
                     }
                     if (dragged) {
                         params.x = (startX + dx).coerceIn(0, (curSw - pillW).coerceAtLeast(0))
@@ -260,7 +261,7 @@ class FloatingOverlayManager(
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    pillContainer.alpha = 1f
+                    pillContainer.alpha = if (lastState.isPlaying) 1f else 0.62f
                     if (dragged) {
                         val centerX = params.x + pillW / 2
                         dockRight = centerX >= curSw / 2
@@ -287,6 +288,7 @@ class FloatingOverlayManager(
     private fun updatePillUi(state: MetronomeState) {
         val bpmTv = pillBpmText ?: return
         bpmTv.text = "${state.bpm}"
+        pillRoot?.alpha = if (state.isPlaying) 1f else 0.62f
 
         val timerTv = pillTimerText
         if (timerTv != null) {
@@ -329,9 +331,11 @@ class FloatingOverlayManager(
         val dragHeader = card.findViewById<TextView>(R.id.overlay_drag_header)
         val pinBtn = card.findViewById<TextView>(R.id.btn_overlay_pin)
         val collapseBtn = card.findViewById<TextView>(R.id.btn_overlay_collapse)
+        val closeBtn = card.findViewById<TextView>(R.id.btn_overlay_close)
 
         collapseBtn.text = if (dockRight) "›" else "‹"
         updatePinStyle(pinBtn)
+        closeBtn.setOnClickListener { onCloseApp() }
 
         val btnM1 = card.findViewById<TextView>(R.id.btn_ov_m1)
         val btnP1 = card.findViewById<TextView>(R.id.btn_ov_p1)
@@ -380,7 +384,7 @@ class FloatingOverlayManager(
 
         val curSh = screenH()
         val params = WindowManager.LayoutParams(
-            dp(204),
+            dp(188),
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -475,7 +479,7 @@ class FloatingOverlayManager(
     private fun updateCardUi(state: MetronomeState) {
         val card = cardRoot ?: return
         val beatContainer = card.findViewById<LinearLayout>(R.id.overlay_beat_dots)
-        UiHelper.renderBeatDots(context, beatContainer, state, dotSizeDp = 22, gapDp = 5) { idx ->
+        UiHelper.renderBeatDots(context, beatContainer, state, dotSizeDp = 20, gapDp = 4) { idx ->
             MetronomeController.cycleBeatLevel(context, idx)
         }
 

@@ -17,6 +17,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.provider.Settings
 import android.widget.Toast
+import androidx.core.app.ServiceCompat
 
 class MetronomeService : Service() {
 
@@ -50,7 +51,7 @@ class MetronomeService : Service() {
         super.onCreate()
         MetronomeController.ensureInitialized(this)
         store = MetronomeController.getStore(this)
-        overlayManager = FloatingOverlayManager(this, store)
+        overlayManager = FloatingOverlayManager(this, store) { performExitApp() }
 
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "FeysMetronome::AudioLock").apply {
@@ -67,10 +68,7 @@ class MetronomeService : Service() {
         when (intent?.action) {
             ACTION_TOGGLE_PLAY -> MetronomeController.togglePlay(this)
             ACTION_STOP_ALL -> {
-                MetronomeController.stop(this, resetTimer = false)
-                store.setOverlayEnabled(false)
-                overlayManager.hide()
-                stopSelf()
+                performExitApp()
                 return START_NOT_STICKY
             }
             ACTION_SYNC_OVERLAY -> syncOverlayVisibility()
@@ -118,6 +116,15 @@ class MetronomeService : Service() {
         } catch (_: Exception) {
         }
         noisyReceiverRegistered = false
+    }
+
+    private fun performExitApp() {
+        MetronomeController.stopForExit(this)
+        overlayManager.hide()
+        updateWakeLock(false)
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        MetronomeController.notifyAppExit()
+        stopSelf()
     }
 
     private fun syncOverlayVisibility() {

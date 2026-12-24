@@ -14,6 +14,7 @@ import kotlin.math.roundToInt
 object MetronomeController {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val listeners = CopyOnWriteArrayList<(MetronomeState) -> Unit>()
+    private val exitCallbacks = CopyOnWriteArrayList<() -> Unit>()
 
     @Volatile private var initialized = false
     private lateinit var appContext: Context
@@ -94,6 +95,44 @@ object MetronomeController {
 
     fun removeListener(listener: (MetronomeState) -> Unit) {
         listeners.remove(listener)
+    }
+
+    fun addExitCallback(callback: () -> Unit) {
+        exitCallbacks.addIfAbsent(callback)
+    }
+
+    fun removeExitCallback(callback: () -> Unit) {
+        exitCallbacks.remove(callback)
+    }
+
+    fun notifyAppExit() {
+        val runAll = {
+            for (cb in exitCallbacks) {
+                try {
+                    cb()
+                } catch (_: Exception) {
+                }
+            }
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            runAll()
+        } else {
+            mainHandler.post(runAll)
+        }
+    }
+
+    /** Stops playback cleanly during full app exit without poking MetronomeService. */
+    fun stopForExit(context: Context) {
+        ensureInitialized(context)
+        clearTapSession()
+        engine.stop()
+        updateState(persist = false) {
+            it.copy(
+                isPlaying = false,
+                currentBeatIndex = -1,
+                currentSubIndex = 0
+            )
+        }
     }
 
     fun togglePlay(context: Context) {

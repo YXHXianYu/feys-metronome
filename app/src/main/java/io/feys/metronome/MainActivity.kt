@@ -49,6 +49,7 @@ class MainActivity : Activity() {
     private var customTimerChip: TextView? = null
 
     private val stateListener: (MetronomeState) -> Unit = { st -> renderState(st) }
+    private val exitCallback: () -> Unit = { finishAndRemoveTask() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -71,6 +72,7 @@ class MainActivity : Activity() {
         setupUpdaterControls()
 
         MetronomeController.addListener(this, stateListener)
+        MetronomeController.addExitCallback(exitCallback)
         updateOverlayButton()
         startUpdateCheck(manual = false, forceDownload = false)
     }
@@ -90,6 +92,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         super.onDestroy()
         MetronomeController.removeListener(stateListener)
+        MetronomeController.removeExitCallback(exitCallback)
         scope.cancel()
     }
 
