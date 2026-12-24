@@ -70,7 +70,7 @@ object UiHelper {
         for (i in 0 until count) {
             val tv = container.getChildAt(i) as? TextView ?: continue
             val level = state.beatLevels.getOrElse(i) { BeatLevel.NORMAL }
-            val active = state.isPlaying && state.currentBeatIndex == i
+            val active = state.currentBeatIndex == i
             val mainHit = active && state.currentSubIndex == 0
 
             val (fill, stroke, textColor) = when {

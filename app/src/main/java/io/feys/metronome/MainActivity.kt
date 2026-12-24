@@ -15,6 +15,8 @@ import android.text.InputType
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -105,7 +107,6 @@ class MainActivity : Activity() {
         val btnP1 = findViewById<TextView>(R.id.btn_bpm_p1)
         val btnP5 = findViewById<TextView>(R.id.btn_bpm_p5)
         val btnTap = findViewById<TextView>(R.id.btn_tap_tempo)
-        val btnSavePreset = findViewById<TextView>(R.id.btn_save_preset)
         val btnResetTimer = findViewById<TextView>(R.id.btn_main_reset_timer)
         val btnMainUpdate = findViewById<TextView>(R.id.btn_main_update)
 
@@ -113,12 +114,12 @@ class MainActivity : Activity() {
             UiHelper.styleButton(this, it, "#18FFFFFF", "#26FFFFFF", 10)
         }
         UiHelper.styleButton(this, btnTap, "#2AF5A623", "#77F5A623", 10)
-        UiHelper.styleButton(this, btnSavePreset, "#223FB950", "#553FB950", 8)
         UiHelper.styleButton(this, btnResetTimer, "#22F5A623", "#55F5A623", 6)
         UiHelper.styleButton(this, btnMainUpdate, "#CC2EA043", "#FF3FB950", 8)
     }
 
     private fun setupControls() {
+        findViewById<View>(R.id.row_main_bpm_tap).setOnClickListener { showBpmInputDialog() }
         findViewById<View>(R.id.btn_bpm_m5).setOnClickListener { MetronomeController.adjustBpm(this, -5) }
         findViewById<View>(R.id.btn_bpm_m1).setOnClickListener { MetronomeController.adjustBpm(this, -1) }
         findViewById<View>(R.id.btn_bpm_p1).setOnClickListener { MetronomeController.adjustBpm(this, 1) }
@@ -126,6 +127,13 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.btn_tap_tempo).setOnClickListener { MetronomeController.tapTempo(this) }
         findViewById<View>(R.id.btn_main_play).setOnClickListener { MetronomeController.togglePlay(this) }
         findViewById<View>(R.id.btn_main_reset_timer).setOnClickListener { MetronomeController.resetTimer(this) }
+
+        val toggleTapAuto = {
+            val cur = MetronomeController.currentState(this).tapAutoPlay
+            MetronomeController.setTapAutoPlay(this, !cur)
+        }
+        findViewById<View>(R.id.row_tap_autoplay).setOnClickListener { toggleTapAuto() }
+        findViewById<View>(R.id.btn_toggle_tap_autoplay).setOnClickListener { toggleTapAuto() }
 
         findViewById<SeekBar>(R.id.seek_main_bpm).setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -172,8 +180,6 @@ class MainActivity : Activity() {
                 )
             }
         }
-
-        findViewById<View>(R.id.btn_save_preset).setOnClickListener { showSavePresetDialog() }
     }
 
     private fun setupChipRows() {
@@ -267,6 +273,17 @@ class MainActivity : Activity() {
             UiHelper.styleButton(this, playBtn, "#CC2EA043", "#FF3FB950", 12)
         }
 
+        val tapAutoBtn = findViewById<TextView>(R.id.btn_toggle_tap_autoplay)
+        if (state.tapAutoPlay) {
+            tapAutoBtn.text = "开"
+            UiHelper.styleButton(this, tapAutoBtn, "#333FB950", "#883FB950", 8)
+            tapAutoBtn.setTextColor(Color.parseColor("#FFE6E8EC"))
+        } else {
+            tapAutoBtn.text = "关"
+            UiHelper.styleButton(this, tapAutoBtn, "#14FFFFFF", "#22FFFFFF", 8)
+            tapAutoBtn.setTextColor(Color.parseColor("#FF9AA3B2"))
+        }
+
         suppressSeekSync = true
         val bpmSeek = findViewById<SeekBar>(R.id.seek_main_bpm)
         val bpmProg = (state.bpm - 30).coerceIn(0, 170)
@@ -296,73 +313,55 @@ class MainActivity : Activity() {
             UiHelper.styleChip(this, chip, isCustom, accentHex = "#3FB950")
         }
 
-        renderPresetsList(state)
-
         if (state.timerFinishedSeq != lastFinishedSeq && state.timerFinishedSeq > 0L) {
             lastFinishedSeq = state.timerFinishedSeq
             Toast.makeText(this, "定时练习结束 ✓", Toast.LENGTH_SHORT).show()
         }
     }
 
-    private fun renderPresetsList(state: MetronomeState) {
-        val container = findViewById<LinearLayout>(R.id.container_main_presets)
-        val tag = state.presets.joinToString("|") {
-            "${it.id}:${it.name}:${it.bpm}:${it.beatsPerBar}/${it.beatUnit}:${it.subdivision.stepsPerBeat}:${it.timerSeconds}"
+    private fun showBpmInputDialog() {
+        val curBpm = MetronomeController.currentState(this).bpm
+        val edit = EditText(this).apply {
+            hint = "30 - 200"
+            setText("$curBpm")
+            setSelection(0, text.length)
+            inputType = InputType.TYPE_CLASS_NUMBER
+            imeOptions = EditorInfo.IME_ACTION_DONE
+            setTextColor(Color.parseColor("#FFE6E8EC"))
+            setHintTextColor(Color.parseColor("#669AA3B2"))
+            val p = UiHelper.dp(this@MainActivity, 16)
+            setPadding(p, p, p, p)
         }
-        if (container.tag == tag) return
-        container.tag = tag
-        container.removeAllViews()
-
-        for ((idx, preset) in state.presets.withIndex()) {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(
-                    UiHelper.dp(this@MainActivity, 12),
-                    UiHelper.dp(this@MainActivity, 9),
-                    UiHelper.dp(this@MainActivity, 12),
-                    UiHelper.dp(this@MainActivity, 9)
-                )
-                background = UiHelper.roundedBg("#12FFFFFF", UiHelper.dpF(this@MainActivity, 10), "#1EFFFFFF", UiHelper.dp(this@MainActivity, 1))
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply {
-                    if (idx > 0) topMargin = UiHelper.dp(this@MainActivity, 6)
-                }
-                setOnClickListener {
-                    MetronomeController.applyPreset(this@MainActivity, preset)
-                    Toast.makeText(this@MainActivity, "已切换：${preset.name}", Toast.LENGTH_SHORT).show()
-                }
-                setOnLongClickListener {
-                    confirmDeletePreset(preset)
-                    true
+        val dlg = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("输入 BPM (30 - 200)")
+            .setView(edit)
+            .setPositiveButton("确定") { _, _ ->
+                edit.text?.toString()?.trim()?.toIntOrNull()?.let { v ->
+                    MetronomeController.setBpm(this, v)
                 }
             }
+            .setNegativeButton("取消", null)
+            .create()
 
-            val titleTv = TextView(this).apply {
-                text = preset.name
-                textSize = 14f
-                setTextColor(Color.parseColor("#FFE6E8EC"))
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        edit.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                edit.text?.toString()?.trim()?.toIntOrNull()?.let { v ->
+                    MetronomeController.setBpm(this, v)
+                }
+                dlg.dismiss()
+                true
+            } else {
+                false
             }
-
-            val timerLabel = if (preset.timerSeconds > 0) " · ${formatTimerShort(preset.timerSeconds)}" else " · ∞"
-            val metaTv = TextView(this).apply {
-                text = "${preset.bpm} BPM · ${preset.beatsPerBar}/${preset.beatUnit} ${preset.subdivision.shortLabel}$timerLabel"
-                textSize = 12f
-                setTextColor(Color.parseColor("#FF9AA3B2"))
-            }
-
-            row.addView(titleTv)
-            row.addView(metaTv)
-            container.addView(row)
         }
+        dlg.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        dlg.show()
+        edit.requestFocus()
     }
 
     private fun showCustomTimerDialog() {
         val edit = EditText(this).apply {
-            hint = "输入分钟数（例如 4，填 0 为持续）"
+            hint = "输入分钟数（例如 2，填 0 为持续）"
             inputType = InputType.TYPE_CLASS_NUMBER
             setTextColor(Color.parseColor("#FFE6E8EC"))
             setHintTextColor(Color.parseColor("#669AA3B2"))
@@ -377,38 +376,6 @@ class MainActivity : Activity() {
                 if (mins != null && mins in 0..120) {
                     MetronomeController.setTimerSeconds(this, mins * 60)
                 }
-            }
-            .setNegativeButton("取消", null)
-            .show()
-    }
-
-    private fun showSavePresetDialog() {
-        val st = MetronomeController.currentState(this)
-        val edit = EditText(this).apply {
-            hint = "例如：单击 140"
-            setText("${st.bpm} BPM 练习")
-            setSelection(text.length)
-            setTextColor(Color.parseColor("#FFE6E8EC"))
-            setHintTextColor(Color.parseColor("#669AA3B2"))
-            val p = UiHelper.dp(this@MainActivity, 14)
-            setPadding(p, p, p, p)
-        }
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("保存当前配置为预设")
-            .setView(edit)
-            .setPositiveButton("保存") { _, _ ->
-                MetronomeController.saveCurrentAsPreset(this, edit.text?.toString().orEmpty())
-            }
-            .setNegativeButton("取消", null)
-            .show()
-    }
-
-    private fun confirmDeletePreset(preset: MetronomePreset) {
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("删除预设")
-            .setMessage("确定删除「${preset.name}」吗？")
-            .setPositiveButton("删除") { _, _ ->
-                MetronomeController.deletePreset(this, preset.id)
             }
             .setNegativeButton("取消", null)
             .show()

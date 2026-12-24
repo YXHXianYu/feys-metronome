@@ -32,7 +32,6 @@ class FloatingOverlayManager(
 
     private var cardRoot: View? = null
     private var cardParams: WindowManager.LayoutParams? = null
-    private val cardSubChips = mutableListOf<Pair<Subdivision, TextView>>()
 
     private var expanded = false
     private var dockRight = store.isOverlayDockRight()
@@ -85,7 +84,7 @@ class FloatingOverlayManager(
         cardRoot?.let { cv ->
             cardParams?.let { cp ->
                 cp.x = dp(6)
-                cp.y = cp.y.coerceIn(dp(20), (sh - dp(240)).coerceAtLeast(dp(20)))
+                cp.y = cp.y.coerceIn(dp(20), (sh - dp(180)).coerceAtLeast(dp(20)))
                 try {
                     wm.updateViewLayout(cv, cp)
                 } catch (_: Exception) {
@@ -293,8 +292,7 @@ class FloatingOverlayManager(
         if (timerTv != null) {
             if (state.timerDurationSec > 0) {
                 timerTv.visibility = View.VISIBLE
-                val rem = if (state.isPlaying) state.timerRemainingSec else state.timerRemainingSec
-                timerTv.text = formatTimerShort(rem)
+                timerTv.text = formatTimerShort(state.timerRemainingSec)
             } else {
                 timerTv.visibility = View.GONE
             }
@@ -311,7 +309,7 @@ class FloatingOverlayManager(
         val led = pillLed
         if (led != null) {
             val ledColor = when {
-                !state.isPlaying -> Color.parseColor("#449AA3B2")
+                state.currentBeatIndex < 0 -> Color.parseColor("#449AA3B2")
                 state.currentBeatLevel == BeatLevel.MUTE -> Color.parseColor("#229AA3B2")
                 state.currentSubIndex == 0 && state.currentBeatLevel == BeatLevel.ACCENT ->
                     Color.parseColor("#FFF5A623")
@@ -335,42 +333,26 @@ class FloatingOverlayManager(
         collapseBtn.text = if (dockRight) "›" else "‹"
         updatePinStyle(pinBtn)
 
-        val btnM5 = card.findViewById<TextView>(R.id.btn_ov_m5)
         val btnM1 = card.findViewById<TextView>(R.id.btn_ov_m1)
         val btnP1 = card.findViewById<TextView>(R.id.btn_ov_p1)
-        val btnP5 = card.findViewById<TextView>(R.id.btn_ov_p5)
+        val txtBpm = card.findViewById<TextView>(R.id.txt_ov_bpm)
         val btnTap = card.findViewById<TextView>(R.id.btn_ov_tap)
         val btnTimer = card.findViewById<TextView>(R.id.btn_ov_timer)
         val btnPlay = card.findViewById<TextView>(R.id.btn_ov_play)
-        val subRow = card.findViewById<LinearLayout>(R.id.row_ov_sub_chips)
         val seekBpm = card.findViewById<SeekBar>(R.id.seek_ov_bpm)
-        val seekVol = card.findViewById<SeekBar>(R.id.seek_ov_volume)
 
-        listOf(btnM5, btnM1, btnP1, btnP5, btnTimer).forEach {
+        listOf(btnM1, btnP1, btnTimer).forEach {
             UiHelper.styleButton(context, it, "#16FFFFFF", "#22FFFFFF", 7)
         }
         UiHelper.styleButton(context, btnTap, "#26F5A623", "#66F5A623", 7)
 
-        subRow.removeAllViews()
-        cardSubChips.clear()
-        for ((idx, sub) in Subdivision.entries.withIndex()) {
-            val chip = TextView(context).apply {
-                text = sub.label
-                textSize = 11f
-                gravity = Gravity.CENTER
-                layoutParams = LinearLayout.LayoutParams(0, dp(26), 1f).apply {
-                    if (idx > 0) marginStart = dp(4)
-                }
-                setOnClickListener { MetronomeController.setSubdivision(context, sub) }
-            }
-            subRow.addView(chip)
-            cardSubChips.add(sub to chip)
-        }
-
-        btnM5.setOnClickListener { MetronomeController.adjustBpm(context, -5) }
         btnM1.setOnClickListener { MetronomeController.adjustBpm(context, -1) }
         btnP1.setOnClickListener { MetronomeController.adjustBpm(context, 1) }
-        btnP5.setOnClickListener { MetronomeController.adjustBpm(context, 5) }
+        txtBpm.setOnClickListener {
+            context.startActivity(Intent(context, BpmInputActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            })
+        }
         btnTap.setOnClickListener { MetronomeController.tapTempo(context) }
         btnPlay.setOnClickListener { MetronomeController.togglePlay(context) }
         btnTimer.setOnClickListener { MetronomeController.cycleQuickTimer(context) }
@@ -389,16 +371,6 @@ class FloatingOverlayManager(
             override fun onStopTrackingTouch(sb: SeekBar?) {}
         })
 
-        seekVol.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (fromUser && !suppressSeekSync) {
-                    MetronomeController.setVolume(context, progress / 100f)
-                }
-            }
-            override fun onStartTrackingTouch(sb: SeekBar?) {}
-            override fun onStopTrackingTouch(sb: SeekBar?) {}
-        })
-
         pinBtn.setOnClickListener {
             pinned = !pinned
             store.setOverlayPinned(pinned)
@@ -408,7 +380,7 @@ class FloatingOverlayManager(
 
         val curSh = screenH()
         val params = WindowManager.LayoutParams(
-            dp(256),
+            dp(204),
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -419,7 +391,7 @@ class FloatingOverlayManager(
             gravity = (if (dockRight) Gravity.END else Gravity.START) or Gravity.TOP
             x = dp(6)
             y = (pillParams?.y ?: (curSh * store.overlayYRatio()).toInt())
-                .coerceIn(dp(20), (curSh - dp(260)).coerceAtLeast(dp(24)))
+                .coerceIn(dp(20), (curSh - dp(190)).coerceAtLeast(dp(24)))
         }
 
         // Drag header vertically to reposition; single tap opens MainActivity
@@ -441,7 +413,7 @@ class FloatingOverlayManager(
                         stripDragged = true
                     }
                     if (stripDragged) {
-                        params.y = (stripStartY + dy).coerceIn(dp(20), (shNow - dp(180)).coerceAtLeast(dp(24)))
+                        params.y = (stripStartY + dy).coerceIn(dp(20), (shNow - dp(160)).coerceAtLeast(dp(24)))
                         try {
                             wm.updateViewLayout(card, params)
                         } catch (_: Exception) {
@@ -503,19 +475,16 @@ class FloatingOverlayManager(
     private fun updateCardUi(state: MetronomeState) {
         val card = cardRoot ?: return
         val beatContainer = card.findViewById<LinearLayout>(R.id.overlay_beat_dots)
-        UiHelper.renderBeatDots(context, beatContainer, state, dotSizeDp = 24, gapDp = 6) { idx ->
+        UiHelper.renderBeatDots(context, beatContainer, state, dotSizeDp = 22, gapDp = 5) { idx ->
             MetronomeController.cycleBeatLevel(context, idx)
         }
 
         card.findViewById<TextView>(R.id.txt_ov_bpm).text = "${state.bpm}"
 
         val seekBpm = card.findViewById<SeekBar>(R.id.seek_ov_bpm)
-        val seekVol = card.findViewById<SeekBar>(R.id.seek_ov_volume)
         suppressSeekSync = true
         val bpmProg = (state.bpm - 30).coerceIn(0, 170)
         if (seekBpm.progress != bpmProg) seekBpm.progress = bpmProg
-        val volProg = (state.volume * 100f).toInt().coerceIn(0, 100)
-        if (seekVol.progress != volProg) seekVol.progress = volProg
         suppressSeekSync = false
 
         val btnPlay = card.findViewById<TextView>(R.id.btn_ov_play)
@@ -535,36 +504,6 @@ class FloatingOverlayManager(
             btnTimer.text = "⏱ ∞"
             UiHelper.styleButton(context, btnTimer, "#16FFFFFF", "#22FFFFFF", 7)
         }
-
-        for ((sub, chip) in cardSubChips) {
-            UiHelper.styleChip(context, chip, sub == state.subdivision)
-        }
-
-        // Render compact presets row
-        val presetsRow = card.findViewById<LinearLayout>(R.id.row_ov_presets)
-        val presetTag = state.presets.joinToString("|") { "${it.id}:${it.bpm}:${it.timerSeconds}" }
-        if (presetsRow.tag != presetTag) {
-            presetsRow.tag = presetTag
-            presetsRow.removeAllViews()
-            for ((idx, preset) in state.presets.withIndex()) {
-                val chip = TextView(context).apply {
-                    text = "${preset.name} ${preset.bpm}"
-                    textSize = 10.5f
-                    setTextColor(Color.parseColor("#DDE6E8EC"))
-                    gravity = Gravity.CENTER
-                    setPadding(dp(8), dp(2), dp(8), dp(2))
-                    background = UiHelper.roundedBg("#18FFFFFF", UiHelper.dpF(context, 6), "#22FFFFFF", dp(1))
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                        dp(24)
-                    ).apply {
-                        if (idx > 0) marginStart = dp(5)
-                    }
-                    setOnClickListener { MetronomeController.applyPreset(context, preset) }
-                }
-                presetsRow.addView(chip)
-            }
-        }
     }
 
     private fun collapseCard(showPillAfter: Boolean) {
@@ -578,7 +517,6 @@ class FloatingOverlayManager(
         }
         cardRoot = null
         cardParams = null
-        cardSubChips.clear()
         if (showPillAfter) {
             pillRoot?.visibility = View.VISIBLE
             updatePillUi(lastState)

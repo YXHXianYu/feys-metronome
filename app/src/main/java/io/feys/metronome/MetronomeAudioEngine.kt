@@ -12,7 +12,7 @@ import kotlin.math.tanh
  * Sample-accurate 48 kHz AudioTrack streaming metronome engine.
  * - Zero cumulative drift (fractional sample counter in Double).
  * - Does not request exclusive AudioFocus so it mixes seamlessly with music/video apps.
- * - Dynamically picks up BPM, meter, subdivision, accents, timbre, volume, and timer changes live.
+ * - Supports in-phase start & live phase re-alignment for TAP-to-start syncing.
  */
 class MetronomeAudioEngine(
     private val onStep: (beatIndex: Int, subIndex: Int, level: BeatLevel) -> Unit,
@@ -30,6 +30,10 @@ class MetronomeAudioEngine(
     @Volatile private var running = false
     @Volatile private var elapsedSamples: Long = 0L
 
+    // Live phase re-sync request (used when user continues tapping to refine BPM/phase)
+    @Volatile private var pendingResyncBeat: Int = -1
+    @Volatile private var pendingResyncBpm: Int = 0
+
     private var workerThread: Thread? = null
 
     private class ActiveVoice {
@@ -44,16 +48,35 @@ class MetronomeAudioEngine(
         elapsedSamples = 0L
     }
 
-    fun start() {
+    /**
+     * @param startBeatIndex Beat index to start on (0 = Beat 1; e.g. 1 when starting on Tap #2).
+     * @param initialDelaySteps Number of subdivision steps to wait before first click (0 = click immediately).
+     */
+    fun start(startBeatIndex: Int = 0, initialDelaySteps: Double = 0.0) {
         if (running) return
         val targetSamples = timerDurationSec.toLong() * SoundSynthesizer.SAMPLE_RATE
         if (targetSamples > 0L && elapsedSamples >= targetSamples) {
             elapsedSamples = 0L
         }
+        pendingResyncBeat = -1
+        pendingResyncBpm = 0
         running = true
-        val t = Thread({ runAudioLoop() }, "FeysMetronomeAudio")
+        val t = Thread(
+            { runAudioLoop(startBeatIndex.coerceAtLeast(0), initialDelaySteps.coerceAtLeast(0.0)) },
+            "FeysMetronomeAudio"
+        )
         workerThread = t
         t.start()
+    }
+
+    /**
+     * Smoothly snaps the running engine's phase so that the beat the user just tapped
+     * (`justTappedBeatIndex`) aligns with "now", scheduling the next subdivision step cleanly.
+     */
+    fun resyncAfterTap(justTappedBeatIndex: Int, newBpm: Int) {
+        bpm = newBpm.coerceIn(30, 200)
+        pendingResyncBpm = bpm
+        pendingResyncBeat = justTappedBeatIndex
     }
 
     fun stop() {
@@ -114,7 +137,6 @@ class MetronomeAudioEngine(
     private fun triggerVoice(voices: Array<ActiveVoice>, samples: FloatArray, gain: Float = 1f) {
         var slot = voices.firstOrNull { it.samples == null }
         if (slot == null) {
-            // Reuse oldest active voice
             slot = voices.maxByOrNull { it.offset } ?: voices[0]
         }
         slot.samples = samples
@@ -122,7 +144,7 @@ class MetronomeAudioEngine(
         slot.gain = gain
     }
 
-    private fun runAudioLoop() {
+    private fun runAudioLoop(startBeatIndex: Int, initialDelaySteps: Double) {
         try {
             Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
         } catch (_: Exception) {
@@ -146,9 +168,13 @@ class MetronomeAudioEngine(
 
         val chunk = ShortArray(CHUNK_FRAMES)
         val voices = Array(8) { ActiveVoice() }
-        var beatIdx = 0
+        val initBeats = beatsPerBar.coerceIn(1, 12)
+        val initSteps = subdivision.stepsPerBeat
+        var beatIdx = startBeatIndex % initBeats
         var subIdx = 0
-        var samplesUntilNextStep = 0.0
+        val initStepSamples = SoundSynthesizer.SAMPLE_RATE * 60.0 /
+            (bpm.coerceIn(30, 200).toDouble() * initSteps.toDouble())
+        var samplesUntilNextStep = initialDelaySteps * initStepSamples
         var lastReportedRemSec = -1
         var stoppingForChime = false
         var chimeSamplesLeft = 0
@@ -166,6 +192,25 @@ class MetronomeAudioEngine(
                 val curVol = volume.coerceIn(0f, 1f)
                 val curTimerSec = timerDurationSec
                 val targetSamples = curTimerSec.toLong() * SoundSynthesizer.SAMPLE_RATE
+
+                // Apply any live TAP phase resync smoothly before rendering the next chunk
+                val resyncBeat = pendingResyncBeat
+                if (resyncBeat >= 0 && !stoppingForChime) {
+                    pendingResyncBeat = -1
+                    val syncedBpm = pendingResyncBpm.coerceIn(30, 200)
+                    val tappedBeat = resyncBeat % curBeats
+                    val stepSamples = SoundSynthesizer.SAMPLE_RATE * 60.0 /
+                        (syncedBpm.toDouble() * curSteps.toDouble())
+                    if (curSteps > 1) {
+                        beatIdx = tappedBeat
+                        subIdx = 1
+                    } else {
+                        beatIdx = (tappedBeat + 1) % curBeats
+                        subIdx = 0
+                    }
+                    // Compensate slightly (~1 chunk) for AudioTrack output buffer latency
+                    samplesUntilNextStep = (stepSamples - CHUNK_FRAMES).coerceAtLeast(1.0)
+                }
 
                 if (beatIdx >= curBeats) beatIdx = 0
                 if (subIdx >= curSteps) subIdx = 0

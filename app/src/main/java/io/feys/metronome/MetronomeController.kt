@@ -4,12 +4,11 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.roundToInt
 
 /**
- * Single source of truth for metronome playback, timing, and presets.
+ * Single source of truth for metronome playback, timing, and TAP-to-start sync.
  * Shared across MainActivity and MetronomeService (floating overlay).
  */
 object MetronomeController {
@@ -25,6 +24,8 @@ object MetronomeController {
     private var state: MetronomeState = MetronomeState()
 
     private val tapTimestamps = ArrayDeque<Long>()
+    private var tapSessionFromPaused = false
+    private var tapTotalCount = 0
 
     @Synchronized
     fun ensureInitialized(context: Context) {
@@ -57,6 +58,7 @@ object MetronomeController {
             },
             onTimerFinished = {
                 mainHandler.post {
+                    clearTapSession()
                     updateState(persist = false) {
                         it.copy(
                             isPlaying = false,
@@ -99,7 +101,7 @@ object MetronomeController {
         if (state.isPlaying) stop(context) else start(context)
     }
 
-    fun start(context: Context) {
+    fun start(context: Context, startBeatIndex: Int = 0, initialDelaySteps: Double = 0.0) {
         ensureInitialized(context)
         if (state.isPlaying) return
         val resetRem = if (state.timerDurationSec > 0 && state.timerRemainingSec <= 0) {
@@ -113,12 +115,13 @@ object MetronomeController {
             it.copy(isPlaying = true, timerRemainingSec = resetRem)
         }
         MetronomeService.ensureRunning(appContext)
-        engine.start()
+        engine.start(startBeatIndex = startBeatIndex, initialDelaySteps = initialDelaySteps)
         MetronomeService.notifyStateChanged(appContext)
     }
 
     fun stop(context: Context, resetTimer: Boolean = false) {
         ensureInitialized(context)
+        clearTapSession()
         engine.stop()
         if (resetTimer) {
             engine.resetElapsed()
@@ -157,24 +160,74 @@ object MetronomeController {
         setBpm(context, state.bpm + delta)
     }
 
+    fun setTapAutoPlay(context: Context, enabled: Boolean) {
+        ensureInitialized(context)
+        if (state.tapAutoPlay == enabled) return
+        updateState(persist = true) { it.copy(tapAutoPlay = enabled) }
+    }
+
+    /**
+     * TAP Tempo with optional auto-start & Beat-1 phase lock:
+     * When paused and `tapAutoPlay == true`:
+     * - Tap #1 marks Beat 1 (visual flash on Beat 1 dot).
+     * - Tap #2 computes BPM and immediately starts looping in phase (Beat 2 -> Beat 3 -> Beat 4 -> Beat 1 Accent).
+     * - Subsequent taps within 2.2s further refine BPM and keep phase locked to the user's taps.
+     */
     fun tapTempo(context: Context): Int? {
         ensureInitialized(context)
         val now = SystemClock.elapsedRealtime()
         val last = tapTimestamps.lastOrNull()
-        if (last != null && now - last > 2200L) {
+        val timedOut = last == null || (now - last) > 2200L
+        if (timedOut) {
             tapTimestamps.clear()
+            tapTotalCount = 0
+            tapSessionFromPaused = !state.isPlaying && state.tapAutoPlay
         }
+
         tapTimestamps.addLast(now)
+        tapTotalCount++
         while (tapTimestamps.size > 6) {
             tapTimestamps.removeFirst()
         }
-        if (tapTimestamps.size < 2) return null
+
+        if (tapTimestamps.size < 2) {
+            // Tap #1 from paused with auto-play enabled: register visual Beat 1 cue
+            if (tapSessionFromPaused && !state.isPlaying) {
+                val lvl0 = state.beatLevels.getOrElse(0) { BeatLevel.ACCENT }
+                updateState(persist = false) {
+                    it.copy(
+                        currentBeatIndex = 0,
+                        currentSubIndex = 0,
+                        currentBeatLevel = lvl0,
+                        beatPulseSeq = it.beatPulseSeq + 1L
+                    )
+                }
+            }
+            return null
+        }
+
         val spanMs = tapTimestamps.last() - tapTimestamps.first()
         val intervals = tapTimestamps.size - 1
         if (spanMs <= 0L) return null
         val avgMs = spanMs.toDouble() / intervals.toDouble()
         val detected = (60_000.0 / avgMs).roundToInt().coerceIn(30, 200)
-        setBpm(context, detected)
+
+        if (tapSessionFromPaused) {
+            val tappedBeatIdx = (tapTotalCount - 1) % state.beatsPerBar
+            if (!state.isPlaying) {
+                // Tap #2: set BPM and start playback immediately on Beat 2 (tappedBeatIdx = 1)
+                engine.bpm = detected
+                updateState(persist = true) { it.copy(bpm = detected) }
+                start(context, startBeatIndex = tappedBeatIdx, initialDelaySteps = 0.0)
+            } else {
+                // Tap #3+: refine BPM and smoothly lock phase to the tapped beat
+                engine.resyncAfterTap(tappedBeatIdx, detected)
+                updateState(persist = true) { it.copy(bpm = detected) }
+                MetronomeService.notifyStateChanged(appContext)
+            }
+        } else {
+            setBpm(context, detected)
+        }
         return detected
     }
 
@@ -188,13 +241,6 @@ object MetronomeController {
             it.copy(beatsPerBar = clampedBeats, beatUnit = beatUnit, beatLevels = levels)
         }
         MetronomeService.notifyStateChanged(appContext)
-    }
-
-    fun cycleMeter(context: Context) {
-        ensureInitialized(context)
-        val idx = COMMON_METERS.indexOfFirst { it.beats == state.beatsPerBar && it.unit == state.beatUnit }
-        val next = COMMON_METERS[(idx + 1) % COMMON_METERS.size]
-        setMeter(context, next.beats, next.unit)
     }
 
     fun cycleBeatLevel(context: Context, beatIndex: Int) {
@@ -211,18 +257,6 @@ object MetronomeController {
         if (state.subdivision == subdivision) return
         engine.subdivision = subdivision
         updateState(persist = true) { it.copy(subdivision = subdivision) }
-    }
-
-    fun cycleSubdivision(context: Context) {
-        ensureInitialized(context)
-        setSubdivision(context, state.subdivision.next())
-    }
-
-    fun setSoundProfile(context: Context, profile: SoundProfile) {
-        ensureInitialized(context)
-        if (state.soundProfile == profile) return
-        engine.soundProfile = profile
-        updateState(persist = true) { it.copy(soundProfile = profile) }
     }
 
     fun setVolume(context: Context, volume: Float) {
@@ -250,52 +284,10 @@ object MetronomeController {
         setTimerSeconds(context, next)
     }
 
-    fun applyPreset(context: Context, preset: MetronomePreset) {
-        ensureInitialized(context)
-        engine.bpm = preset.bpm
-        engine.beatsPerBar = preset.beatsPerBar
-        engine.beatLevels = preset.beatLevels
-        engine.subdivision = preset.subdivision
-        engine.timerDurationSec = preset.timerSeconds
-        engine.resetElapsed()
-        updateState(persist = true) {
-            it.copy(
-                bpm = preset.bpm,
-                beatsPerBar = preset.beatsPerBar,
-                beatUnit = preset.beatUnit,
-                beatLevels = preset.beatLevels,
-                subdivision = preset.subdivision,
-                timerDurationSec = preset.timerSeconds,
-                timerRemainingSec = preset.timerSeconds
-            )
-        }
-        MetronomeService.notifyStateChanged(appContext)
-    }
-
-    fun saveCurrentAsPreset(context: Context, nameRaw: String): MetronomePreset? {
-        ensureInitialized(context)
-        val name = nameRaw.trim().ifEmpty { "${state.bpm} BPM" }
-        val preset = MetronomePreset(
-            id = UUID.randomUUID().toString(),
-            name = name,
-            bpm = state.bpm,
-            beatsPerBar = state.beatsPerBar,
-            beatUnit = state.beatUnit,
-            subdivision = state.subdivision,
-            timerSeconds = state.timerDurationSec,
-            beatLevels = state.beatLevels
-        )
-        val nextPresets = listOf(preset) + state.presets
-        store.savePresets(nextPresets)
-        updateState(persist = false) { it.copy(presets = nextPresets) }
-        return preset
-    }
-
-    fun deletePreset(context: Context, presetId: String) {
-        ensureInitialized(context)
-        val nextPresets = state.presets.filterNot { it.id == presetId }
-        store.savePresets(nextPresets)
-        updateState(persist = false) { it.copy(presets = nextPresets) }
+    private fun clearTapSession() {
+        tapTimestamps.clear()
+        tapTotalCount = 0
+        tapSessionFromPaused = false
     }
 
     private fun syncEngineFromState(s: MetronomeState) {
@@ -303,7 +295,7 @@ object MetronomeController {
         engine.beatsPerBar = s.beatsPerBar
         engine.beatLevels = s.beatLevels
         engine.subdivision = s.subdivision
-        engine.soundProfile = s.soundProfile
+        engine.soundProfile = SoundProfile.WOODBLOCK
         engine.volume = s.volume
         engine.timerDurationSec = s.timerDurationSec
     }

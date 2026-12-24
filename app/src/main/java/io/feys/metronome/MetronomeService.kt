@@ -5,14 +5,18 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.content.res.Configuration
+import android.media.AudioManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.provider.Settings
+import android.widget.Toast
 
 class MetronomeService : Service() {
 
@@ -20,6 +24,18 @@ class MetronomeService : Service() {
     private lateinit var overlayManager: FloatingOverlayManager
     private var wakeLock: PowerManager.WakeLock? = null
     private var lastNotifSummary: String = ""
+    private var noisyReceiverRegistered = false
+
+    private val noisyAudioReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
+                if (MetronomeController.currentState(this@MetronomeService).isPlaying) {
+                    MetronomeController.stop(this@MetronomeService, resetTimer = false)
+                    Toast.makeText(this@MetronomeService, "音频输出断开，已自动暂停", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
 
     private val stateListener: (MetronomeState) -> Unit = { st ->
         overlayManager.renderState(st)
@@ -42,6 +58,7 @@ class MetronomeService : Service() {
         }
 
         startForegroundCompat(buildNotification(MetronomeController.currentState(this)))
+        registerNoisyReceiver()
         syncOverlayVisibility()
         MetronomeController.addListener(this, stateListener)
     }
@@ -74,9 +91,33 @@ class MetronomeService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        unregisterNoisyReceiver()
         MetronomeController.removeListener(stateListener)
         overlayManager.hide()
         updateWakeLock(false)
+    }
+
+    private fun registerNoisyReceiver() {
+        if (noisyReceiverRegistered) return
+        try {
+            val filter = IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(noisyAudioReceiver, filter, RECEIVER_NOT_EXPORTED)
+            } else {
+                registerReceiver(noisyAudioReceiver, filter)
+            }
+            noisyReceiverRegistered = true
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun unregisterNoisyReceiver() {
+        if (!noisyReceiverRegistered) return
+        try {
+            unregisterReceiver(noisyAudioReceiver)
+        } catch (_: Exception) {
+        }
+        noisyReceiverRegistered = false
     }
 
     private fun syncOverlayVisibility() {
@@ -172,7 +213,7 @@ class MetronomeService : Service() {
         lastNotifSummary = text
 
         return Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_metronome)
             .setContentTitle("feys-metronome")
             .setContentText(text)
             .setContentIntent(openPi)

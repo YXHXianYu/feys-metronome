@@ -17,15 +17,10 @@ enum class BeatLevel(val code: Int) {
 }
 
 enum class Subdivision(val stepsPerBeat: Int, val label: String, val shortLabel: String) {
-    QUARTER(1, "四分", "1/4"),
-    EIGHTH(2, "八分", "1/8"),
-    TRIPLET(3, "三连音", "1/3"),
-    SIXTEENTH(4, "十六分", "1/16");
-
-    fun next(): Subdivision {
-        val all = entries
-        return all[(ordinal + 1) % all.size]
-    }
+    QUARTER(1, "四分", "四分"),
+    EIGHTH(2, "八分", "八分"),
+    TRIPLET(3, "三连音", "三连音"),
+    SIXTEENTH(4, "十六分", "十六分");
 
     companion object {
         fun fromSteps(steps: Int): Subdivision = entries.firstOrNull { it.stepsPerBeat == steps } ?: QUARTER
@@ -36,7 +31,7 @@ enum class SoundProfile(val id: String, val label: String, val shortLabel: Strin
     WOODBLOCK("woodblock", "木鱼", "木鱼");
 
     companion object {
-        fun fromId(id: String?): SoundProfile = WOODBLOCK
+        fun fromId(@Suppress("UNUSED_PARAMETER") id: String?): SoundProfile = WOODBLOCK
     }
 }
 
@@ -53,18 +48,7 @@ val COMMON_METERS = listOf(
     MeterOption(7, 8)
 )
 
-val QUICK_TIMER_SECONDS = listOf(0, 60, 120, 180, 300, 600)
-
-data class MetronomePreset(
-    val id: String,
-    val name: String,
-    val bpm: Int,
-    val beatsPerBar: Int,
-    val beatUnit: Int,
-    val subdivision: Subdivision,
-    val timerSeconds: Int,
-    val beatLevels: List<BeatLevel>
-)
+val QUICK_TIMER_SECONDS = listOf(0, 60, 180, 300)
 
 data class MetronomeState(
     val bpm: Int = 120,
@@ -76,13 +60,13 @@ data class MetronomeState(
     val volume: Float = 0.85f,
     val timerDurationSec: Int = 0,
     val timerRemainingSec: Int = 0,
+    val tapAutoPlay: Boolean = true,
     val isPlaying: Boolean = false,
     val currentBeatIndex: Int = -1,
     val currentSubIndex: Int = 0,
     val currentBeatLevel: BeatLevel = BeatLevel.NORMAL,
     val beatPulseSeq: Long = 0L,
-    val timerFinishedSeq: Long = 0L,
-    val presets: List<MetronomePreset> = emptyList()
+    val timerFinishedSeq: Long = 0L
 ) {
     val meterLabel: String get() = "$beatsPerBar/$beatUnit"
 }
