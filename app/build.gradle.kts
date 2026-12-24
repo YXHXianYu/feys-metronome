@@ -1,0 +1,68 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+android {
+    namespace = "io.feys.metronome"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "io.feys.metronome"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = (project.findProperty("buildCode") as String?)?.toIntOrNull() ?: 1
+        versionName = (project.findProperty("buildVersion") as String?) ?: "dev"
+    }
+
+    val signStoreFile = System.getenv("SIGNING_STORE_FILE")?.takeIf { it.isNotBlank() }
+    val signStorePass = System.getenv("SIGNING_STORE_PASSWORD")?.takeIf { it.isNotBlank() }
+    val signKeyAlias = System.getenv("SIGNING_KEY_ALIAS")?.takeIf { it.isNotBlank() }
+    val signKeyPass = System.getenv("SIGNING_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+    val hasReleaseSigning = signStoreFile != null
+        && signStorePass != null
+        && signKeyAlias != null
+        && signKeyPass != null
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(signStoreFile!!)
+                storePassword = signStorePass
+                keyAlias = signKeyAlias
+                keyPassword = signKeyPass
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+}
+
+dependencies {
+    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+}

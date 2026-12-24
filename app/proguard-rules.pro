@@ -1,0 +1,3 @@
+-keep class io.feys.metronome.** { *; }
+-dontwarn okhttp3.**
+-dontwarn okio.**

@@ -1,0 +1,137 @@
+name: Build & Release feys-metronome
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - ".gitignore"
+      - "LICENSE"
+  pull_request:
+    paths-ignore:
+      - "**.md"
+  workflow_dispatch:
+
+jobs:
+  version:
+    name: Compute Daily Version (yymmdd-id)
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      code: ${{ steps.ver.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: ver
+        run: |
+          git fetch --tags --force
+          TODAY=$(TZ=Asia/Shanghai date +%y%m%d)
+          MAX_ID=$(git tag -l "v${TODAY}-*" | sed -E "s/^v${TODAY}-//" | grep -E '^[0-9]+$' | sort -n | tail -n 1 || true)
+          if [ -z "$MAX_ID" ]; then
+            NEXT_ID=1
+          else
+            NEXT_ID=$((MAX_ID + 1))
+          fi
+          VER="${TODAY}-${NEXT_ID}"
+          CODE=$(printf "%s%02d" "$TODAY" "$NEXT_ID")
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "code=${CODE}" >> "$GITHUB_OUTPUT"
+          echo "Computed build version: ${VER} (versionCode=${CODE})"
+
+  build-android:
+    name: Android APK (Signed Release)
+    needs: version
+    runs-on: ubuntu-latest
+    env:
+      BUILD_VERSION: ${{ needs.version.outputs.version }}
+      BUILD_CODE: ${{ needs.version.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Accept Android SDK licenses
+        run: |
+          if [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          fi
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Decode release keystore
+        id: keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 --decode > "${RUNNER_TEMP}/feys-release.jks"
+            echo "path=${RUNNER_TEMP}/feys-release.jks" >> "$GITHUB_OUTPUT"
+            echo "Release keystore decoded."
+          else
+            echo "path=" >> "$GITHUB_OUTPUT"
+            echo "WARNING: ANDROID_KEYSTORE_BASE64 not set; falling back to debug signing."
+          fi
+      - name: Build release APK
+        env:
+          SIGNING_STORE_FILE: ${{ steps.keystore.outputs.path }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          gradle assembleRelease --no-daemon \
+            -PbuildVersion="${BUILD_VERSION}" \
+            -PbuildCode="${BUILD_CODE}"
+          mkdir -p dist
+          APK_OUT="dist/feys-metronome-android-${BUILD_VERSION}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$APK_OUT"
+          APKSIGNER=$(find "${ANDROID_HOME}/build-tools" -name apksigner | sort -V | tail -n 1)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs "$APK_OUT"
+          fi
+      - name: Cleanup keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/feys-release.jks"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: feys-metronome-android-${{ needs.version.outputs.version }}
+          path: dist/feys-metronome-android-*.apk
+
+  release:
+    name: Publish GitHub Release
+    needs: [version, build-android]
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      VER: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          path: downloaded-artifacts
+      - name: Collect release assets and generate SHA-256 checksums
+        run: |
+          mkdir -p release-assets
+          cp "downloaded-artifacts/feys-metronome-android-${VER}/feys-metronome-android-${VER}.apk" release-assets/
+          (cd release-assets && sha256sum * > checksums.txt)
+          cat release-assets/checksums.txt
+          ls -lh release-assets/
+      - name: Create or update GitHub Release (Latest)
+        run: |
+          TAG="v${VER}"
+          NOTES="Automated release for commit ${GITHUB_SHA:0:7} (version \`${VER}\`)."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber
+            gh release edit "$TAG" --title "feys-metronome ${TAG}" --notes "$NOTES" --latest
+          else
+            gh release create "$TAG" release-assets/* \
+              --title "feys-metronome ${TAG}" \
+              --notes "$NOTES" \
+              --target "$GITHUB_SHA" \
+              --latest
+          fi
