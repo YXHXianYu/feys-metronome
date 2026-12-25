@@ -2,7 +2,6 @@ package io.feys.metronome
 
 import android.Manifest
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -11,16 +10,11 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.Editable
-import android.text.InputType
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
-import android.view.WindowManager
-import android.view.inputmethod.EditorInfo
-import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import kotlinx.coroutines.CoroutineScope
@@ -33,6 +27,8 @@ import java.io.File
 
 class MainActivity : Activity() {
 
+    private enum class DrawerTab { METER, SUB, TIMER }
+
     private lateinit var store: MetronomeStore
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -42,6 +38,8 @@ class MainActivity : Activity() {
     private var updateBusy = false
     private var suppressSeekSync = false
     private var lastFinishedSeq = 0L
+    private var openDrawer: DrawerTab? = null
+    private var autoUpdateChecked = true
 
     private val meterViews = mutableListOf<Pair<MeterOption, TextView>>()
     private val subViews = mutableListOf<Pair<Subdivision, TextView>>()
@@ -63,10 +61,10 @@ class MainActivity : Activity() {
         } catch (_: Exception) {
             "dev"
         }
-        findViewById<TextView>(R.id.txt_version).text = "feys-metronome $pkgVer"
+        findViewById<TextView>(R.id.txt_version).text = "版本号：$pkgVer"
 
         requestNotificationPermissionIfNeeded()
-        setupStaticStyles()
+        setupTypographyAndStaticStyles()
         setupControls()
         setupChipRows()
         setupUpdaterControls()
@@ -89,6 +87,21 @@ class MainActivity : Activity() {
         updateOverlayButton()
     }
 
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        val settingsPanel = findViewById<View>(R.id.panel_settings)
+        if (settingsPanel.visibility == View.VISIBLE) {
+            settingsPanel.visibility = View.GONE
+            return
+        }
+        if (openDrawer != null) {
+            toggleDrawer(null)
+            return
+        }
+        @Suppress("DEPRECATION")
+        super.onBackPressed()
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         MetronomeController.removeListener(stateListener)
@@ -104,25 +117,67 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun setupStaticStyles() {
-        val btnM5 = findViewById<TextView>(R.id.btn_bpm_m5)
-        val btnM1 = findViewById<TextView>(R.id.btn_bpm_m1)
-        val btnP1 = findViewById<TextView>(R.id.btn_bpm_p1)
-        val btnP5 = findViewById<TextView>(R.id.btn_bpm_p5)
-        val btnTap = findViewById<TextView>(R.id.btn_tap_tempo)
-        val btnResetTimer = findViewById<TextView>(R.id.btn_main_reset_timer)
-        val btnMainUpdate = findViewById<TextView>(R.id.btn_main_update)
+    private fun setupTypographyAndStaticStyles() {
+        // Latin Hero & Display Numerals (Cormorant Garamond)
+        FontHelper.applyLatinHero(findViewById(R.id.txt_main_bpm))
+        listOf(
+            R.id.txt_header_title,
+            R.id.txt_settings_brand,
+            R.id.btn_bpm_m5,
+            R.id.btn_bpm_m1,
+            R.id.btn_tap_tempo,
+            R.id.btn_bpm_p1,
+            R.id.btn_bpm_p5,
+            R.id.txt_slider_min,
+            R.id.txt_slider_max,
+            R.id.slot_meter,
+            R.id.slot_timer,
+            R.id.txt_main_countdown,
+            R.id.txt_main_volume,
+            R.id.txt_vol_min,
+            R.id.txt_vol_max
+        ).forEach { id -> FontHelper.applyLatin(findViewById(id)) }
 
-        listOf(btnM5, btnM1, btnP1, btnP5).forEach {
-            UiHelper.styleButton(this, it, "#18FFFFFF", "#26FFFFFF", 10)
+        // Subtle Carian ornament
+        FontHelper.applyCarian(findViewById(R.id.txt_header_carian))
+
+        // Chinese Serif (LXGW Neo ZhiSong Screen)
+        listOf(
+            R.id.btn_main_update,
+            R.id.txt_overlay_label,
+            R.id.btn_main_reset_timer,
+            R.id.slot_sub,
+            R.id.txt_settings_title,
+            R.id.lbl_set_volume,
+            R.id.lbl_set_volume_desc,
+            R.id.lbl_set_tap,
+            R.id.lbl_set_tap_desc,
+            R.id.btn_toggle_tap_autoplay,
+            R.id.lbl_set_upd,
+            R.id.txt_version,
+            R.id.btn_update_action,
+            R.id.lbl_auto_update,
+            R.id.lbl_update_proxy
+        ).forEach { id -> FontHelper.applyCn(findViewById(id)) }
+
+        // Flat 3-Tier Semantic Styling (Zero Gradients)
+        listOf(R.id.btn_bpm_m5, R.id.btn_bpm_m1, R.id.btn_bpm_p1, R.id.btn_bpm_p5).forEach { id ->
+            UiHelper.styleTier3(this, findViewById(id))
         }
-        UiHelper.styleButton(this, btnTap, "#2AF5A623", "#77F5A623", 10)
-        UiHelper.styleButton(this, btnResetTimer, "#22F5A623", "#55F5A623", 6)
-        UiHelper.styleButton(this, btnMainUpdate, "#CC2EA043", "#FF3FB950", 8)
+        UiHelper.styleTier2Band(this, findViewById(R.id.btn_tap_tempo))
+        UiHelper.styleTier3(this, findViewById(R.id.btn_main_settings))
+        UiHelper.styleTier2(this, findViewById(R.id.btn_close_settings))
+        UiHelper.styleTier2(this, findViewById(R.id.btn_main_reset_timer))
+        UiHelper.styleTier2(this, findViewById(R.id.btn_main_update))
+
+        val proxyInput = findViewById<EditText>(R.id.input_update_proxy)
+        proxyInput.background = UiHelper.flatBox("#FF060C18", "#59DFC384", UiHelper.dp(this, 1).coerceAtLeast(1))
+
+        updateSlotHighlights()
     }
 
     private fun setupControls() {
-        findViewById<View>(R.id.row_main_bpm_tap).setOnClickListener { showBpmInputDialog() }
+        findViewById<View>(R.id.txt_main_bpm).setOnClickListener { showBpmInputDialog() }
         findViewById<View>(R.id.btn_bpm_m5).setOnClickListener { MetronomeController.adjustBpm(this, -5) }
         findViewById<View>(R.id.btn_bpm_m1).setOnClickListener { MetronomeController.adjustBpm(this, -1) }
         findViewById<View>(R.id.btn_bpm_p1).setOnClickListener { MetronomeController.adjustBpm(this, 1) }
@@ -131,6 +186,37 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.btn_main_play).setOnClickListener { MetronomeController.togglePlay(this) }
         findViewById<View>(R.id.btn_main_reset_timer).setOnClickListener { MetronomeController.resetTimer(this) }
 
+        // 3-Slot Triptych inline drawer triggers
+        findViewById<View>(R.id.slot_meter).setOnClickListener {
+            toggleDrawer(if (openDrawer == DrawerTab.METER) null else DrawerTab.METER)
+        }
+        findViewById<View>(R.id.slot_sub).setOnClickListener {
+            toggleDrawer(if (openDrawer == DrawerTab.SUB) null else DrawerTab.SUB)
+        }
+        findViewById<View>(R.id.slot_timer).setOnClickListener {
+            toggleDrawer(if (openDrawer == DrawerTab.TIMER) null else DrawerTab.TIMER)
+        }
+
+        // BPM Flat Diamond SeekBar (30 - 200)
+        val bpmSeek = findViewById<FlatDiamondSeekBar>(R.id.seek_main_bpm)
+        bpmSeek.minValue = 30
+        bpmSeek.maxValue = 200
+        bpmSeek.onValueChanged = { v, fromUser ->
+            if (fromUser && !suppressSeekSync) {
+                MetronomeController.setBpm(this@MainActivity, v)
+            }
+        }
+
+        // Volume Flat Diamond SeekBar inside Settings (0 - 100)
+        val volSeek = findViewById<FlatDiamondSeekBar>(R.id.seek_main_volume)
+        volSeek.minValue = 0
+        volSeek.maxValue = 100
+        volSeek.onValueChanged = { v, fromUser ->
+            if (fromUser && !suppressSeekSync) {
+                MetronomeController.setVolume(this@MainActivity, v / 100f)
+            }
+        }
+
         val toggleTapAuto = {
             val cur = MetronomeController.currentState(this).tapAutoPlay
             MetronomeController.setTapAutoPlay(this, !cur)
@@ -138,31 +224,16 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.row_tap_autoplay).setOnClickListener { toggleTapAuto() }
         findViewById<View>(R.id.btn_toggle_tap_autoplay).setOnClickListener { toggleTapAuto() }
 
-        findViewById<SeekBar>(R.id.seek_main_bpm).setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (fromUser && !suppressSeekSync) {
-                    MetronomeController.setBpm(this@MainActivity, progress + 30)
-                }
-            }
-            override fun onStartTrackingTouch(sb: SeekBar?) {}
-            override fun onStopTrackingTouch(sb: SeekBar?) {}
-        })
-
-        findViewById<SeekBar>(R.id.seek_main_volume).setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (fromUser && !suppressSeekSync) {
-                    MetronomeController.setVolume(this@MainActivity, progress / 100f)
-                }
-            }
-            override fun onStartTrackingTouch(sb: SeekBar?) {}
-            override fun onStopTrackingTouch(sb: SeekBar?) {}
-        })
-
+        // Settings Overlay open/close
         val settingsPanel = findViewById<View>(R.id.panel_settings)
         findViewById<View>(R.id.btn_main_settings).setOnClickListener {
-            settingsPanel.visibility = if (settingsPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            settingsPanel.visibility = View.VISIBLE
         }
+        val closeSettings = { settingsPanel.visibility = View.GONE }
+        findViewById<View>(R.id.btn_close_settings).setOnClickListener { closeSettings() }
+        findViewById<View>(R.id.settings_dismiss_area).setOnClickListener { closeSettings() }
 
+        // Floating Overlay Toggle
         findViewById<View>(R.id.btn_toggle_overlay).setOnClickListener {
             if (store.isOverlayEnabled() && Settings.canDrawOverlays(this)) {
                 store.setOverlayEnabled(false)
@@ -185,12 +256,39 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun toggleDrawer(tab: DrawerTab?) {
+        openDrawer = tab
+        val drawerPanel = findViewById<View>(R.id.panel_inline_drawer)
+        val meterRow = findViewById<View>(R.id.row_meter_chips)
+        val subRow = findViewById<View>(R.id.row_sub_chips)
+        val timerRow = findViewById<View>(R.id.row_timer_chips)
+
+        if (tab == null) {
+            drawerPanel.visibility = View.GONE
+            meterRow.visibility = View.GONE
+            subRow.visibility = View.GONE
+            timerRow.visibility = View.GONE
+        } else {
+            drawerPanel.visibility = View.VISIBLE
+            meterRow.visibility = if (tab == DrawerTab.METER) View.VISIBLE else View.GONE
+            subRow.visibility = if (tab == DrawerTab.SUB) View.VISIBLE else View.GONE
+            timerRow.visibility = if (tab == DrawerTab.TIMER) View.VISIBLE else View.GONE
+        }
+        updateSlotHighlights()
+    }
+
+    private fun updateSlotHighlights() {
+        UiHelper.styleChip(this, findViewById(R.id.slot_meter), openDrawer == DrawerTab.METER)
+        UiHelper.styleChip(this, findViewById(R.id.slot_sub), openDrawer == DrawerTab.SUB)
+        UiHelper.styleChip(this, findViewById(R.id.slot_timer), openDrawer == DrawerTab.TIMER)
+    }
+
     private fun setupChipRows() {
         val meterRow = findViewById<LinearLayout>(R.id.row_meter_chips)
         meterRow.removeAllViews()
         meterViews.clear()
         for ((idx, m) in COMMON_METERS.withIndex()) {
-            val tv = createChip(m.label, weight = 1f, marginStartDp = if (idx > 0) 6 else 0)
+            val tv = createChip(m.label, isCn = false, textSp = 15.5f, weight = 1f, marginStartDp = if (idx > 0) 6 else 0)
             tv.setOnClickListener { MetronomeController.setMeter(this, m.beats, m.unit) }
             meterRow.addView(tv)
             meterViews.add(m to tv)
@@ -200,7 +298,7 @@ class MainActivity : Activity() {
         subRow.removeAllViews()
         subViews.clear()
         for ((idx, s) in Subdivision.entries.withIndex()) {
-            val tv = createChip(s.label, weight = 1f, marginStartDp = if (idx > 0) 6 else 0)
+            val tv = createChip(s.label, isCn = true, textSp = 13.5f, weight = 1f, marginStartDp = if (idx > 0) 6 else 0)
             tv.setOnClickListener { MetronomeController.setSubdivision(this, s) }
             subRow.addView(tv)
             subViews.add(s to tv)
@@ -210,94 +308,83 @@ class MainActivity : Activity() {
         timerRow.removeAllViews()
         timerViews.clear()
         for ((idx, sec) in QUICK_TIMER_SECONDS.withIndex()) {
-            val label = if (sec == 0) "∞ 持续" else "${sec / 60}m"
-            val tv = createWrapChip(label, marginStartDp = if (idx > 0) 6 else 0)
+            val label = if (sec == 0) "∞" else "${sec / 60}m"
+            val tv = createChip(label, isCn = false, textSp = 15.5f, weight = 1f, marginStartDp = if (idx > 0) 6 else 0)
             tv.setOnClickListener { MetronomeController.setTimerSeconds(this, sec) }
             timerRow.addView(tv)
             timerViews.add(sec to tv)
         }
-        val customChip = createWrapChip("自定义", marginStartDp = 6)
+        val customChip = createChip("自定义", isCn = true, textSp = 13f, weight = 1.25f, marginStartDp = 6)
         customChip.setOnClickListener { showCustomTimerDialog() }
         timerRow.addView(customChip)
         customTimerChip = customChip
     }
 
-    private fun createChip(label: String, weight: Float, marginStartDp: Int): TextView =
+    private fun createChip(label: String, isCn: Boolean, textSp: Float, weight: Float, marginStartDp: Int): TextView =
         TextView(this).apply {
             text = label
-            textSize = 12f
+            textSize = textSp
+            includeFontPadding = false
             gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(0, UiHelper.dp(this@MainActivity, 32), weight).apply {
-                if (marginStartDp > 0) marginStart = UiHelper.dp(this@MainActivity, marginStartDp)
-            }
-        }
-
-    private fun createWrapChip(label: String, marginStartDp: Int): TextView =
-        TextView(this).apply {
-            text = label
-            textSize = 12f
-            gravity = Gravity.CENTER
-            setPadding(UiHelper.dp(this@MainActivity, 12), 0, UiHelper.dp(this@MainActivity, 12), 0)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                UiHelper.dp(this@MainActivity, 32)
-            ).apply {
+            if (isCn) FontHelper.applyCn(this) else FontHelper.applyLatin(this)
+            layoutParams = LinearLayout.LayoutParams(0, UiHelper.dp(this@MainActivity, 34), weight).apply {
                 if (marginStartDp > 0) marginStart = UiHelper.dp(this@MainActivity, marginStartDp)
             }
         }
 
     private fun renderState(state: MetronomeState) {
+        // M3 Cathedral Arch harmonic animation
+        findViewById<CathedralArchView>(R.id.arch_pendulum).updateFromState(state)
+
+        // Geometric Diamond / 4-Point Star beat pips
         val beatContainer = findViewById<LinearLayout>(R.id.main_beat_dots)
-        UiHelper.renderBeatDots(this, beatContainer, state, dotSizeDp = 34, gapDp = 10) { idx ->
+        UiHelper.renderBeatDots(this, beatContainer, state, dotSizeDp = 20, gapDp = 14) { idx ->
             MetronomeController.cycleBeatLevel(this, idx)
         }
 
         findViewById<TextView>(R.id.txt_main_bpm).text = "${state.bpm}"
 
+        // Quiet countdown row (hidden when ∞ to preserve gallery silence)
+        val countdownRow = findViewById<View>(R.id.row_main_countdown)
         val countdownTv = findViewById<TextView>(R.id.txt_main_countdown)
         val resetTimerBtn = findViewById<TextView>(R.id.btn_main_reset_timer)
         if (state.timerDurationSec > 0) {
-            countdownTv.text = "定时剩余 ${formatCountdown(state.timerRemainingSec)}"
-            countdownTv.setTextColor(Color.parseColor("#FFF5A623"))
+            countdownRow.visibility = View.VISIBLE
+            countdownTv.text = formatCountdown(state.timerRemainingSec)
             resetTimerBtn.visibility =
                 if (state.timerRemainingSec < state.timerDurationSec) View.VISIBLE else View.GONE
         } else {
-            countdownTv.text = "持续播放 ∞"
-            countdownTv.setTextColor(Color.parseColor("#FF9AA3B2"))
-            resetTimerBtn.visibility = View.GONE
+            countdownRow.visibility = View.GONE
         }
 
-        val playBtn = findViewById<TextView>(R.id.btn_main_play)
-        if (state.isPlaying) {
-            playBtn.text = "❚❚  暂停节拍"
-            UiHelper.styleButton(this, playBtn, "#CCDA4A47", "#FFF25F5C", 12)
-        } else {
-            playBtn.text = "▶  开始节拍"
-            UiHelper.styleButton(this, playBtn, "#CC2EA043", "#FF3FB950", 12)
-        }
+        // Bottom Tier-1 Obsidian Plaque CTA
+        findViewById<PlaqueCtaView>(R.id.btn_main_play).playing = state.isPlaying
 
+        // 3-Slot Triptych live labels
+        findViewById<TextView>(R.id.slot_meter).text = state.meterLabel
+        findViewById<TextView>(R.id.slot_sub).text = state.subdivision.shortLabel
+        findViewById<TextView>(R.id.slot_timer).text =
+            if (state.timerDurationSec > 0) formatTimerShort(state.timerDurationSec) else "∞"
+
+        // Settings: TAP Auto-Play toggle
         val tapAutoBtn = findViewById<TextView>(R.id.btn_toggle_tap_autoplay)
         if (state.tapAutoPlay) {
-            tapAutoBtn.text = "开"
-            UiHelper.styleButton(this, tapAutoBtn, "#333FB950", "#883FB950", 8)
-            tapAutoBtn.setTextColor(Color.parseColor("#FFE6E8EC"))
+            tapAutoBtn.text = "开启"
+            UiHelper.styleTier2(this, tapAutoBtn)
         } else {
-            tapAutoBtn.text = "关"
-            UiHelper.styleButton(this, tapAutoBtn, "#14FFFFFF", "#22FFFFFF", 8)
-            tapAutoBtn.setTextColor(Color.parseColor("#FF9AA3B2"))
+            tapAutoBtn.text = "关闭"
+            UiHelper.styleTier3(this, tapAutoBtn)
         }
 
+        // Sliders sync
         suppressSeekSync = true
-        val bpmSeek = findViewById<SeekBar>(R.id.seek_main_bpm)
-        val bpmProg = (state.bpm - 30).coerceIn(0, 170)
-        if (bpmSeek.progress != bpmProg) bpmSeek.progress = bpmProg
-
-        val volSeek = findViewById<SeekBar>(R.id.seek_main_volume)
+        findViewById<FlatDiamondSeekBar>(R.id.seek_main_bpm).setValue(state.bpm, notify = false)
         val volPct = (state.volume * 100f).toInt().coerceIn(0, 100)
-        if (volSeek.progress != volPct) volSeek.progress = volPct
+        findViewById<FlatDiamondSeekBar>(R.id.seek_main_volume).setValue(volPct, notify = false)
         findViewById<TextView>(R.id.txt_main_volume).text = "$volPct%"
         suppressSeekSync = false
 
+        // Drawer chip active highlights
         for ((m, tv) in meterViews) {
             UiHelper.styleChip(this, tv, m.beats == state.beatsPerBar && m.unit == state.beatUnit)
         }
@@ -308,105 +395,96 @@ class MainActivity : Activity() {
         for ((sec, tv) in timerViews) {
             val sel = sec == state.timerDurationSec
             if (sel) matchedQuickTimer = true
-            UiHelper.styleChip(this, tv, sel, accentHex = "#3FB950")
+            UiHelper.styleChip(this, tv, sel)
         }
         customTimerChip?.let { chip ->
             val isCustom = state.timerDurationSec > 0 && !matchedQuickTimer
             chip.text = if (isCustom) formatTimerShort(state.timerDurationSec) else "自定义"
-            UiHelper.styleChip(this, chip, isCustom, accentHex = "#3FB950")
+            UiHelper.styleChip(this, chip, isCustom)
         }
 
         if (state.timerFinishedSeq != lastFinishedSeq && state.timerFinishedSeq > 0L) {
             lastFinishedSeq = state.timerFinishedSeq
-            Toast.makeText(this, "定时练习结束 ✓", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "定时练习结束", Toast.LENGTH_SHORT).show()
         }
     }
 
     private fun showBpmInputDialog() {
         val curBpm = MetronomeController.currentState(this).bpm
-        val edit = EditText(this).apply {
-            hint = "30 - 200"
-            setText("$curBpm")
-            setSelection(0, text.length)
-            inputType = InputType.TYPE_CLASS_NUMBER
-            imeOptions = EditorInfo.IME_ACTION_DONE
-            setTextColor(Color.parseColor("#FFE6E8EC"))
-            setHintTextColor(Color.parseColor("#669AA3B2"))
-            val p = UiHelper.dp(this@MainActivity, 16)
-            setPadding(p, p, p, p)
-        }
-        val dlg = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("输入 BPM (30 - 200)")
-            .setView(edit)
-            .setPositiveButton("确定") { _, _ ->
-                edit.text?.toString()?.trim()?.toIntOrNull()?.let { v ->
+        SilverPalaceDialogs.showNumberInputDialog(
+            activity = this,
+            titleCn = "输入速度",
+            rangeLatin = "30 – 200 BPM",
+            initialText = "$curBpm",
+            hintText = "120",
+            onConfirm = { v ->
+                if (v != null) {
                     MetronomeController.setBpm(this, v)
                 }
             }
-            .setNegativeButton("取消", null)
-            .create()
-
-        edit.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_DONE) {
-                edit.text?.toString()?.trim()?.toIntOrNull()?.let { v ->
-                    MetronomeController.setBpm(this, v)
-                }
-                dlg.dismiss()
-                true
-            } else {
-                false
-            }
-        }
-        dlg.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
-        dlg.show()
-        edit.requestFocus()
+        )
     }
 
     private fun showCustomTimerDialog() {
-        val edit = EditText(this).apply {
-            hint = "输入分钟数（例如 2，填 0 为持续）"
-            inputType = InputType.TYPE_CLASS_NUMBER
-            setTextColor(Color.parseColor("#FFE6E8EC"))
-            setHintTextColor(Color.parseColor("#669AA3B2"))
-            val p = UiHelper.dp(this@MainActivity, 14)
-            setPadding(p, p, p, p)
-        }
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("自定义定时（分钟）")
-            .setView(edit)
-            .setPositiveButton("确定") { _, _ ->
-                val mins = edit.text?.toString()?.trim()?.toIntOrNull()
+        SilverPalaceDialogs.showNumberInputDialog(
+            activity = this,
+            titleCn = "自定义定时（分钟）",
+            rangeLatin = "0 – 120m",
+            initialText = "",
+            hintText = "0 为持续",
+            onConfirm = { mins ->
                 if (mins != null && mins in 0..120) {
                     MetronomeController.setTimerSeconds(this, mins * 60)
                 }
             }
-            .setNegativeButton("取消", null)
-            .show()
+        )
     }
 
     private fun updateOverlayButton() {
-        val btn = findViewById<TextView>(R.id.btn_toggle_overlay)
+        val container = findViewById<View>(R.id.btn_toggle_overlay)
+        val dot = findViewById<View>(R.id.dot_overlay_indicator)
+        val label = findViewById<TextView>(R.id.txt_overlay_label)
         val on = store.isOverlayEnabled() && Settings.canDrawOverlays(this)
-        btn.text = if (on) "悬浮窗：开" else "悬浮窗：关"
         if (on) {
-            UiHelper.styleButton(this, btn, "#333FB950", "#883FB950", 8)
+            UiHelper.styleTier2(this, container)
+            label.setTextColor(Color.parseColor("#FFF5E4B8"))
+            dot.setBackgroundColor(Color.parseColor("#FFDFC384"))
+            dot.alpha = 1f
         } else {
-            UiHelper.styleButton(this, btn, "#18FFFFFF", "#26FFFFFF", 8)
+            UiHelper.styleTier3(this, container)
+            label.setTextColor(Color.parseColor("#FFC8D4E4"))
+            dot.setBackgroundColor(Color.parseColor("#FFC8D4E4"))
+            dot.alpha = 0.45f
+        }
+    }
+
+    private fun renderAutoUpdateCheckbox() {
+        val box = findViewById<View>(R.id.box_auto_update)
+        val dot = findViewById<View>(R.id.dot_auto_update)
+        if (autoUpdateChecked) {
+            box.background = UiHelper.flatBox("#FF231F18", "#FFDFC384", UiHelper.dp(this, 1).coerceAtLeast(1))
+            dot.visibility = View.VISIBLE
+        } else {
+            box.background = UiHelper.flatBox("#00000000", "#59DFC384", UiHelper.dp(this, 1).coerceAtLeast(1))
+            dot.visibility = View.GONE
         }
     }
 
     private fun setupUpdaterControls() {
-        val autoChk = findViewById<CheckBox>(R.id.chk_auto_update)
+        val autoRow = findViewById<View>(R.id.row_auto_update)
         val proxyInput = findViewById<EditText>(R.id.input_update_proxy)
         val actionBtn = findViewById<TextView>(R.id.btn_update_action)
         val topBadge = findViewById<TextView>(R.id.btn_main_update)
 
-        UiHelper.styleButton(this, actionBtn, "#18FFFFFF", "#26FFFFFF", 8)
+        UiHelper.styleTier3(this, actionBtn)
 
-        autoChk.isChecked = store.isAutoUpdateEnabled()
-        autoChk.setOnCheckedChangeListener { _, checked ->
-            store.setAutoUpdateEnabled(checked)
-            if (checked && pendingUpdateInfo != null && readyApkFile == null && !updateBusy) {
+        autoUpdateChecked = store.isAutoUpdateEnabled()
+        renderAutoUpdateCheckbox()
+        autoRow.setOnClickListener {
+            autoUpdateChecked = !autoUpdateChecked
+            store.setAutoUpdateEnabled(autoUpdateChecked)
+            renderAutoUpdateCheckbox()
+            if (autoUpdateChecked && pendingUpdateInfo != null && readyApkFile == null && !updateBusy) {
                 startUpdateCheck(manual = false, forceDownload = true)
             }
         }
@@ -442,11 +520,9 @@ class MainActivity : Activity() {
         val topBadge = findViewById<TextView>(R.id.btn_main_update)
         btn.text = label
         if (highlight) {
-            UiHelper.styleButton(this, btn, "#443FB950", "#883FB950", 8)
-            btn.setTextColor(Color.parseColor("#FFE6E8EC"))
+            UiHelper.styleTier2(this, btn)
         } else {
-            UiHelper.styleButton(this, btn, "#18FFFFFF", "#26FFFFFF", 8)
-            btn.setTextColor(Color.parseColor("#FF9AA3B2"))
+            UiHelper.styleTier3(this, btn)
         }
         topBadge.visibility = if (showTopBadge) View.VISIBLE else View.GONE
     }

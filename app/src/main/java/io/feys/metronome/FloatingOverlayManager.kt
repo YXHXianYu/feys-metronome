@@ -1,5 +1,6 @@
 package io.feys.metronome
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -12,8 +13,8 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.SeekBar
 import android.widget.TextView
 import kotlin.math.abs
 
@@ -26,7 +27,7 @@ class FloatingOverlayManager(
 
     private var pillRoot: LinearLayout? = null
     private var pillParams: WindowManager.LayoutParams? = null
-    private var pillLed: View? = null
+    private var pillLed: DiamondPipView? = null
     private var pillBpmText: TextView? = null
     private var pillTimerText: TextView? = null
     private var pillPlayBtn: TextView? = null
@@ -107,10 +108,10 @@ class FloatingOverlayManager(
     private fun applyPillSideStyle(v: View) {
         if (dockRight) {
             v.setBackgroundResource(R.drawable.bg_edge_pill)
-            v.setPadding(dp(4), dp(6), dp(2), dp(5))
+            v.setPadding(dp(3), dp(6), dp(2), dp(5))
         } else {
             v.setBackgroundResource(R.drawable.bg_edge_pill_left)
-            v.setPadding(dp(2), dp(6), dp(4), dp(5))
+            v.setPadding(dp(2), dp(6), dp(3), dp(5))
         }
     }
 
@@ -136,24 +137,27 @@ class FloatingOverlayManager(
             )
         }
 
-        val led = View(context).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(6), dp(6)).apply {
+        val led = DiamondPipView(context).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(11), dp(11)).apply {
                 bottomMargin = dp(3)
             }
-            background = UiHelper.circleBg(Color.parseColor("#559AA3B2"))
+            bind(BeatLevel.ACCENT, isMainHit = false, isSubHit = false)
         }
         val bpmTv = TextView(context).apply {
             text = "${lastState.bpm}"
-            textSize = 9.5f
-            setTextColor(Color.parseColor("#FFE6E8EC"))
+            textSize = 11.5f
+            includeFontPadding = false
+            setTextColor(Color.parseColor("#FFF3EFE5"))
             gravity = Gravity.CENTER
-            paint.isFakeBoldText = true
+            FontHelper.applyLatin(this)
         }
         val timerTv = TextView(context).apply {
             text = ""
-            textSize = 7.5f
-            setTextColor(Color.parseColor("#FFF5A623"))
+            textSize = 8.5f
+            includeFontPadding = false
+            setTextColor(Color.parseColor("#FFDFC384"))
             gravity = Gravity.CENTER
+            FontHelper.applyLatin(this)
             visibility = View.GONE
         }
         topZone.addView(led)
@@ -161,11 +165,11 @@ class FloatingOverlayManager(
         topZone.addView(timerTv)
 
         val divider = View(context).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(16), dp(1)).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(16), dp(1).coerceAtLeast(1)).apply {
                 topMargin = dp(2)
                 bottomMargin = dp(2)
             }
-            setBackgroundColor(Color.parseColor("#26FFFFFF"))
+            setBackgroundColor(Color.parseColor("#59DFC384"))
         }
 
         val playTv = TextView(context).apply {
@@ -175,8 +179,8 @@ class FloatingOverlayManager(
             )
             gravity = Gravity.CENTER
             text = "▶"
-            textSize = 10f
-            setTextColor(Color.parseColor("#FF3FB950"))
+            textSize = 9.5f
+            setTextColor(Color.parseColor("#FFDFC384"))
         }
 
         root.addView(topZone)
@@ -217,6 +221,7 @@ class FloatingOverlayManager(
         wm.addView(root, params)
     }
 
+    @SuppressLint("ClickableViewAccessibility")
     private fun attachPillDragAndTap(
         touchTarget: View,
         pillContainer: View,
@@ -248,7 +253,7 @@ class FloatingOverlayManager(
                     val dy = (ev.rawY - downRawY).toInt()
                     if (!dragged && (abs(dx) > dp(8) || abs(dy) > dp(8))) {
                         dragged = true
-                        pillContainer.alpha = 0.88f
+                        pillContainer.alpha = 0.9f
                     }
                     if (dragged) {
                         params.x = (startX + dx).coerceIn(0, (curSw - pillW).coerceAtLeast(0))
@@ -288,6 +293,7 @@ class FloatingOverlayManager(
     private fun updatePillUi(state: MetronomeState) {
         val bpmTv = pillBpmText ?: return
         bpmTv.text = "${state.bpm}"
+        bpmTv.setTextColor(Color.parseColor(if (state.isPlaying) "#FFF3EFE5" else "#FFC8D4E4"))
         pillRoot?.alpha = if (state.isPlaying) 1f else 0.62f
 
         val timerTv = pillTimerText
@@ -304,24 +310,20 @@ class FloatingOverlayManager(
         if (playTv != null) {
             playTv.text = if (state.isPlaying) "❚❚" else "▶"
             playTv.setTextColor(
-                Color.parseColor(if (state.isPlaying) "#FFF5A623" else "#FF3FB950")
+                Color.parseColor(if (state.isPlaying) "#FFF5E4B8" else "#FFDFC384")
             )
         }
 
-        val led = pillLed
-        if (led != null) {
-            val ledColor = when {
-                state.currentBeatIndex < 0 -> Color.parseColor("#449AA3B2")
-                state.currentBeatLevel == BeatLevel.MUTE -> Color.parseColor("#229AA3B2")
-                state.currentSubIndex == 0 && state.currentBeatLevel == BeatLevel.ACCENT ->
-                    Color.parseColor("#FFF5A623")
-                state.currentSubIndex == 0 -> Color.parseColor("#FF3FB950")
-                else -> Color.parseColor("#883FB950")
-            }
-            led.background = UiHelper.circleBg(ledColor)
+        pillLed?.let { led ->
+            val hasPulse = state.currentBeatIndex >= 0
+            val lvl = if (hasPulse) state.currentBeatLevel else BeatLevel.ACCENT
+            val mainHit = hasPulse && state.currentSubIndex == 0 && lvl != BeatLevel.MUTE
+            val subHit = hasPulse && state.currentSubIndex > 0 && lvl != BeatLevel.MUTE
+            led.bind(lvl, isMainHit = mainHit, isSubHit = subHit)
         }
     }
 
+    @SuppressLint("ClickableViewAccessibility")
     private fun expandCard() {
         if (expanded) return
         expanded = true
@@ -329,13 +331,9 @@ class FloatingOverlayManager(
 
         val card = LayoutInflater.from(context).inflate(R.layout.overlay_metronome_card, null)
         val dragHeader = card.findViewById<TextView>(R.id.overlay_drag_header)
-        val pinBtn = card.findViewById<TextView>(R.id.btn_overlay_pin)
+        val pinBtn = card.findViewById<ImageView>(R.id.btn_overlay_pin)
         val collapseBtn = card.findViewById<TextView>(R.id.btn_overlay_collapse)
         val closeBtn = card.findViewById<TextView>(R.id.btn_overlay_close)
-
-        collapseBtn.text = if (dockRight) "›" else "‹"
-        updatePinStyle(pinBtn)
-        closeBtn.setOnClickListener { onCloseApp() }
 
         val btnM1 = card.findViewById<TextView>(R.id.btn_ov_m1)
         val btnP1 = card.findViewById<TextView>(R.id.btn_ov_p1)
@@ -343,12 +341,21 @@ class FloatingOverlayManager(
         val btnTap = card.findViewById<TextView>(R.id.btn_ov_tap)
         val btnTimer = card.findViewById<TextView>(R.id.btn_ov_timer)
         val btnPlay = card.findViewById<TextView>(R.id.btn_ov_play)
-        val seekBpm = card.findViewById<SeekBar>(R.id.seek_ov_bpm)
+        val seekBpm = card.findViewById<FlatDiamondSeekBar>(R.id.seek_ov_bpm)
 
-        listOf(btnM1, btnP1, btnTimer).forEach {
-            UiHelper.styleButton(context, it, "#16FFFFFF", "#22FFFFFF", 7)
-        }
-        UiHelper.styleButton(context, btnTap, "#26F5A623", "#66F5A623", 7)
+        // Apply Silver Palace typography
+        FontHelper.applyLatin(dragHeader)
+        FontHelper.applyLatinHero(txtBpm)
+        listOf(btnM1, btnP1, btnTap, btnTimer).forEach { FontHelper.applyLatin(it) }
+        FontHelper.applyCn(btnPlay)
+
+        // Flat 3-tier styles
+        listOf(btnM1, btnP1, btnTap, btnTimer).forEach { UiHelper.styleTier3(context, it) }
+        UiHelper.styleTier2(context, btnPlay)
+
+        collapseBtn.text = if (dockRight) "›" else "‹"
+        updatePinStyle(pinBtn)
+        closeBtn.setOnClickListener { onCloseApp() }
 
         btnM1.setOnClickListener { MetronomeController.adjustBpm(context, -1) }
         btnP1.setOnClickListener { MetronomeController.adjustBpm(context, 1) }
@@ -365,15 +372,14 @@ class FloatingOverlayManager(
             true
         }
 
-        seekBpm.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (fromUser && !suppressSeekSync) {
-                    MetronomeController.setBpm(context, progress + 30)
-                }
+        seekBpm.compact = true
+        seekBpm.minValue = 30
+        seekBpm.maxValue = 200
+        seekBpm.onValueChanged = { v, fromUser ->
+            if (fromUser && !suppressSeekSync) {
+                MetronomeController.setBpm(context, v)
             }
-            override fun onStartTrackingTouch(sb: SeekBar?) {}
-            override fun onStopTrackingTouch(sb: SeekBar?) {}
-        })
+        }
 
         pinBtn.setOnClickListener {
             pinned = !pinned
@@ -466,47 +472,48 @@ class FloatingOverlayManager(
         updateCardUi(lastState)
     }
 
-    private fun updatePinStyle(pinBtn: TextView) {
+    private fun updatePinStyle(pinBtn: ImageView) {
         if (pinned) {
-            pinBtn.background = UiHelper.roundedBg("#33F5A623", UiHelper.dpF(context, 6), "#88F5A623", dp(1))
+            pinBtn.rotation = 45f
+            pinBtn.setColorFilter(Color.parseColor("#FFDFC384"))
             pinBtn.alpha = 1f
         } else {
-            pinBtn.background = null
-            pinBtn.alpha = 0.45f
+            pinBtn.rotation = 0f
+            pinBtn.setColorFilter(Color.parseColor("#FFC8D4E4"))
+            pinBtn.alpha = 0.5f
         }
     }
 
     private fun updateCardUi(state: MetronomeState) {
         val card = cardRoot ?: return
         val beatContainer = card.findViewById<LinearLayout>(R.id.overlay_beat_dots)
-        UiHelper.renderBeatDots(context, beatContainer, state, dotSizeDp = 20, gapDp = 4) { idx ->
+        UiHelper.renderBeatDots(context, beatContainer, state, dotSizeDp = 13, gapDp = 8) { idx ->
             MetronomeController.cycleBeatLevel(context, idx)
         }
 
         card.findViewById<TextView>(R.id.txt_ov_bpm).text = "${state.bpm}"
 
-        val seekBpm = card.findViewById<SeekBar>(R.id.seek_ov_bpm)
+        val seekBpm = card.findViewById<FlatDiamondSeekBar>(R.id.seek_ov_bpm)
         suppressSeekSync = true
-        val bpmProg = (state.bpm - 30).coerceIn(0, 170)
-        if (seekBpm.progress != bpmProg) seekBpm.progress = bpmProg
+        seekBpm.setValue(state.bpm, notify = false)
         suppressSeekSync = false
 
         val btnPlay = card.findViewById<TextView>(R.id.btn_ov_play)
         if (state.isPlaying) {
-            btnPlay.text = "❚❚ 暂停"
-            UiHelper.styleButton(context, btnPlay, "#CCDA4A47", "#FFF25F5C", 8)
+            btnPlay.text = "❚❚ 停止"
+            UiHelper.styleTier2(context, btnPlay)
         } else {
-            btnPlay.text = "▶ 播放"
-            UiHelper.styleButton(context, btnPlay, "#CC2EA043", "#FF3FB950", 8)
+            btnPlay.text = "▶ 开始"
+            UiHelper.styleTier2(context, btnPlay)
         }
 
         val btnTimer = card.findViewById<TextView>(R.id.btn_ov_timer)
         if (state.timerDurationSec > 0) {
-            btnTimer.text = "⏱ ${formatCountdown(state.timerRemainingSec)}"
-            UiHelper.styleButton(context, btnTimer, "#28F5A623", "#77F5A623", 7)
+            btnTimer.text = formatCountdown(state.timerRemainingSec)
+            UiHelper.styleTier2(context, btnTimer)
         } else {
-            btnTimer.text = "⏱ ∞"
-            UiHelper.styleButton(context, btnTimer, "#16FFFFFF", "#22FFFFFF", 7)
+            btnTimer.text = "∞"
+            UiHelper.styleTier3(context, btnTimer)
         }
     }
 

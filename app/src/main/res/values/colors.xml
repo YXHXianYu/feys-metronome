@@ -1,11 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg_screen">#FF0D0F13</color>
-    <color name="bg_card">#FF151921</color>
-    <color name="bg_chip">#18FFFFFF</color>
-    <color name="text_primary">#FFE6E8EC</color>
-    <color name="text_secondary">#FF9AA3B2</color>
-    <color name="accent_amber">#FFF5A623</color>
-    <color name="accent_green">#FF3FB950</color>
-    <color name="accent_red">#FFF25F5C</color>
+    <!-- Silver Palace (Prussian Starry Night × Antique Gold × Warm Ivory) -->
+    <color name="bg_screen">#FF091121</color>
+    <color name="bg_obsidian">#FF080E1B</color>
+    <color name="bg_card">#F5091121</color>
+    <color name="bg_input">#FF060C18</color>
+    <color name="bg_tier3">#D1080F1D</color>
+    <color name="bg_tier2">#FF231F18</color>
+    <color name="bg_tier2_band">#E0231F18</color>
+    <color name="bg_chip">#D1080F1D</color>
+
+    <color name="gold_antique">#FFDFC384</color>
+    <color name="gold_bright">#FFF5E4B8</color>
+    <color name="gold_stroke_soft">#47DFC384</color>
+    <color name="gold_stroke_mid">#8CDFC384</color>
+    <color name="gold_divider">#5CDFC384</color>
+
+    <color name="text_primary">#FFF3EFE5</color>
+    <color name="text_secondary">#FFC8D4E4</color>
+    <color name="text_muted">#99C8D4E4</color>
+    <color name="accent_amber">#FFDFC384</color>
+    <color name="accent_green">#FFDFC384</color>
+    <color name="accent_red">#FFE07A7A</color>
 </resources>

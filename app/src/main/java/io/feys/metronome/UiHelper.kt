@@ -3,7 +3,6 @@ package io.feys.metronome
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
-import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -11,6 +10,20 @@ import android.widget.TextView
 object UiHelper {
     fun dp(ctx: Context, value: Int): Int = (value * ctx.resources.displayMetrics.density).toInt()
     fun dpF(ctx: Context, value: Int): Float = value * ctx.resources.displayMetrics.density
+
+    /** Flat rectangular background (0dp radius by default, zero gradients). */
+    fun flatBox(
+        fillHex: String,
+        strokeHex: String? = null,
+        strokePx: Int = 0
+    ): GradientDrawable = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        cornerRadius = 0f
+        setColor(Color.parseColor(fillHex))
+        if (strokeHex != null && strokePx > 0) {
+            setStroke(strokePx, Color.parseColor(strokeHex))
+        }
+    }
 
     fun roundedBg(
         fillHex: String,
@@ -26,16 +39,36 @@ object UiHelper {
         }
     }
 
-    fun circleBg(
-        fillColor: Int,
-        strokeColor: Int? = null,
-        strokePx: Int = 0
-    ): GradientDrawable = GradientDrawable().apply {
-        shape = GradientDrawable.OVAL
-        setColor(fillColor)
-        if (strokeColor != null && strokePx > 0) {
-            setStroke(strokePx, strokeColor)
-        }
+    /** Tier 3 (Regular / Unselected — Cool Prussian Glass): #D1080F1D + 1px #47DFC384 + #C8D4E4 */
+    fun styleTier3(ctx: Context, view: View) {
+        view.background = flatBox("#D1080F1D", "#47DFC384", dp(ctx, 1).coerceAtLeast(1))
+        if (view is TextView) view.setTextColor(Color.parseColor("#FFC8D4E4"))
+    }
+
+    /** Tier 2 (Selected / Active / Open Tray — Warm Charcoal Gold): #FF231F18 + 1px #FFDFC384 + #F5E4B8 */
+    fun styleTier2(ctx: Context, view: View) {
+        view.background = flatBox("#FF231F18", "#FFDFC384", dp(ctx, 1).coerceAtLeast(1))
+        if (view is TextView) view.setTextColor(Color.parseColor("#FFF5E4B8"))
+    }
+
+    /** Tier 2 over Gold-Foil Band (TAP button): #E0231F18 + 1px #FFDFC384 + #F5E4B8 */
+    fun styleTier2Band(ctx: Context, view: View) {
+        view.background = flatBox("#E0231F18", "#FFDFC384", dp(ctx, 1).coerceAtLeast(1))
+        if (view is TextView) view.setTextColor(Color.parseColor("#FFF5E4B8"))
+    }
+
+    fun styleButton(
+        ctx: Context,
+        view: View,
+        fillHex: String = "#D1080F1D",
+        strokeHex: String = "#47DFC384",
+        @Suppress("UNUSED_PARAMETER") radiusDp: Int = 0
+    ) {
+        view.background = flatBox(fillHex, strokeHex, dp(ctx, 1).coerceAtLeast(1))
+    }
+
+    fun styleChip(ctx: Context, tv: TextView, selected: Boolean) {
+        if (selected) styleTier2(ctx, tv) else styleTier3(ctx, tv)
     }
 
     fun renderBeatDots(
@@ -47,85 +80,33 @@ object UiHelper {
         onClickBeat: (Int) -> Unit
     ) {
         val count = state.beatsPerBar
-        if (container.childCount != count) {
+        val effectiveSizeDp = if (count >= 6 && dotSizeDp >= 24) (dotSizeDp - 4) else dotSizeDp
+        val effectiveGapDp = if (count >= 6 && gapDp >= 10) (gapDp - 4) else gapDp
+        val expectedTag = "$count:$effectiveSizeDp:$effectiveGapDp"
+
+        if (container.tag != expectedTag || container.childCount != count) {
             container.removeAllViews()
-            val sizePx = dp(ctx, dotSizeDp)
-            val gapPx = dp(ctx, gapDp)
+            container.tag = expectedTag
+            val sizePx = dp(ctx, effectiveSizeDp)
+            val gapPx = dp(ctx, effectiveGapDp)
             for (i in 0 until count) {
-                val tv = TextView(ctx).apply {
-                    gravity = Gravity.CENTER
-                    textSize = if (dotSizeDp >= 30) 12f else 10f
-                    setTextColor(Color.parseColor("#DDE6E8EC"))
-                    text = "${i + 1}"
+                val pip = DiamondPipView(ctx).apply {
                     layoutParams = LinearLayout.LayoutParams(sizePx, sizePx).apply {
                         if (i > 0) marginStart = gapPx
                     }
                     setOnClickListener { onClickBeat(i) }
                 }
-                container.addView(tv)
+                container.addView(pip)
             }
         }
 
-        val strokePx = dp(ctx, 2)
         for (i in 0 until count) {
-            val tv = container.getChildAt(i) as? TextView ?: continue
+            val pip = container.getChildAt(i) as? DiamondPipView ?: continue
             val level = state.beatLevels.getOrElse(i) { BeatLevel.NORMAL }
             val active = state.currentBeatIndex == i
             val mainHit = active && state.currentSubIndex == 0
-
-            val (fill, stroke, textColor) = when {
-                mainHit && level == BeatLevel.ACCENT -> Triple(
-                    Color.parseColor("#FFF5A623"),
-                    Color.parseColor("#FFFFD17A"),
-                    Color.parseColor("#FF101318")
-                )
-                mainHit && level == BeatLevel.NORMAL -> Triple(
-                    Color.parseColor("#FF3FB950"),
-                    Color.parseColor("#FF7AE582"),
-                    Color.parseColor("#FF101318")
-                )
-                active && level != BeatLevel.MUTE -> Triple(
-                    Color.parseColor("#663FB950"),
-                    Color.parseColor("#AA3FB950"),
-                    Color.parseColor("#FFE6E8EC")
-                )
-                level == BeatLevel.ACCENT -> Triple(
-                    Color.parseColor("#33F5A623"),
-                    Color.parseColor("#AAF5A623"),
-                    Color.parseColor("#FFF5A623")
-                )
-                level == BeatLevel.NORMAL -> Triple(
-                    Color.parseColor("#18FFFFFF"),
-                    Color.parseColor("#449AA3B2"),
-                    Color.parseColor("#CCE6E8EC")
-                )
-                else -> Triple(
-                    Color.parseColor("#0AFFFFFF"),
-                    Color.parseColor("#229AA3B2"),
-                    Color.parseColor("#559AA3B2")
-                )
-            }
-            tv.background = circleBg(fill, stroke, strokePx)
-            tv.setTextColor(textColor)
-            tv.text = if (level == BeatLevel.MUTE) "×" else "${i + 1}"
-            val targetScale = if (mainHit && level != BeatLevel.MUTE) 1.16f else 1.0f
-            tv.scaleX = targetScale
-            tv.scaleY = targetScale
+            val subHit = active && state.currentSubIndex > 0
+            pip.bind(level, mainHit, subHit)
         }
-    }
-
-    fun styleChip(ctx: Context, tv: TextView, selected: Boolean, accentHex: String = "#F5A623") {
-        val r = dpF(ctx, 8)
-        if (selected) {
-            tv.background = roundedBg("#33${accentHex.removePrefix("#")}", r, "#99${accentHex.removePrefix("#")}", dp(ctx, 1))
-            tv.setTextColor(Color.parseColor("#FFE6E8EC"))
-        } else {
-            tv.background = roundedBg("#14FFFFFF", r, "#1FFFFFFF", dp(ctx, 1))
-            tv.setTextColor(Color.parseColor("#FF9AA3B2"))
-        }
-    }
-
-    fun styleButton(ctx: Context, view: View, fillHex: String = "#1AFFFFFF", strokeHex: String = "#26FFFFFF", radiusDp: Int = 8) {
-        view.background = roundedBg(fillHex, dpF(ctx, radiusDp), strokeHex, dp(ctx, 1))
     }
 }

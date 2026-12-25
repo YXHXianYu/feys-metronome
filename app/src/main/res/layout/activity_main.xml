@@ -1,398 +1,670 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_screen"
-    android:fitsSystemWindows="true"
-    android:orientation="vertical">
+    android:background="@color/bg_screen">
 
-    <!-- Top Header -->
+    <!-- Layer 1: A-1a Starry Prussian Indigo & Subtle 14% Pearl Horizon Mist -->
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop"
+        android:src="@drawable/bg_starry_indigo_mist" />
+
+    <!-- Layer 2: A-1a Multi-Stop Legibility Veil -->
+    <io.feys.metronome.StarryVeilView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- Layer 3: Main Full-Height Interactive Layout -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="52dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingLeft="16dp"
-        android:paddingRight="12dp">
+        android:layout_height="match_parent"
+        android:fitsSystemWindows="true"
+        android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/txt_header_title"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="feys-metronome"
-            android:textColor="@color/text_primary"
-            android:textSize="17sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/btn_main_update"
-            android:layout_width="wrap_content"
-            android:layout_height="28dp"
-            android:layout_marginEnd="6dp"
-            android:gravity="center"
-            android:paddingLeft="10dp"
-            android:paddingRight="10dp"
-            android:text="安装更新"
-            android:textColor="#FFFFFFFF"
-            android:textSize="11sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
-
-        <TextView
-            android:id="@+id/btn_toggle_overlay"
-            android:layout_width="wrap_content"
-            android:layout_height="30dp"
-            android:layout_marginEnd="6dp"
-            android:gravity="center"
-            android:paddingLeft="10dp"
-            android:paddingRight="10dp"
-            android:text="悬浮窗：关"
-            android:textColor="@color/text_primary"
-            android:textSize="12sp" />
-
-        <TextView
-            android:id="@+id/btn_main_settings"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:gravity="center"
-            android:text="⚙"
-            android:textColor="@color/text_secondary"
-            android:textSize="18sp" />
-    </LinearLayout>
-
-    <!-- Collapsible Settings & Updater Drawer -->
-    <LinearLayout
-        android:id="@+id/panel_settings"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginLeft="14dp"
-        android:layout_marginRight="14dp"
-        android:layout_marginBottom="10dp"
-        android:background="@drawable/bg_panel_card"
-        android:orientation="vertical"
-        android:padding="12dp"
-        android:visibility="gone">
-
+        <!-- Top Bar -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="52dp"
             android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:paddingLeft="20dp"
+            android:paddingRight="20dp">
 
-            <TextView
-                android:id="@+id/txt_version"
+            <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="feys-metronome dev"
-                android:textColor="@color/text_secondary"
-                android:textSize="12sp" />
-
-            <TextView
-                android:id="@+id/btn_update_action"
-                android:layout_width="wrap_content"
-                android:layout_height="30dp"
-                android:gravity="center"
-                android:paddingLeft="12dp"
-                android:paddingRight="12dp"
-                android:text="检查更新"
-                android:textColor="@color/text_primary"
-                android:textSize="12sp" />
-        </LinearLayout>
-
-        <CheckBox
-            android:id="@+id/chk_auto_update"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:buttonTint="@color/accent_green"
-            android:text="启动时自动检查并下载 GitHub Release 更新"
-            android:textColor="@color/text_primary"
-            android:textSize="12sp" />
-
-        <EditText
-            android:id="@+id/input_update_proxy"
-            android:layout_width="match_parent"
-            android:layout_height="36dp"
-            android:layout_marginTop="6dp"
-            android:background="#14FFFFFF"
-            android:hint="更新代理（可选，如 http://127.0.0.1:7890，留空直连）"
-            android:inputType="textUri"
-            android:paddingLeft="10dp"
-            android:paddingRight="10dp"
-            android:singleLine="true"
-            android:textColor="@color/text_primary"
-            android:textColorHint="#669AA3B2"
-            android:textSize="12sp" />
-    </LinearLayout>
-
-    <ScrollView
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:fillViewport="true"
-        android:scrollbars="none">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingLeft="14dp"
-            android:paddingRight="14dp"
-            android:paddingBottom="24dp">
-
-            <!-- Main Hero Metronome Card -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_panel_card"
-                android:gravity="center_horizontal"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <!-- Beat Indicator Dots (tap each dot to cycle Accent / Normal / Mute) -->
-                <LinearLayout
-                    android:id="@+id/main_beat_dots"
-                    android:layout_width="match_parent"
-                    android:layout_height="44dp"
-                    android:gravity="center"
-                    android:orientation="horizontal" />
+                android:gravity="bottom"
+                android:orientation="horizontal">
 
                 <TextView
+                    android:id="@+id/txt_header_title"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:text="点击拍点切换：重音 / 普通 / 静音"
-                    android:textColor="#669AA3B2"
-                    android:textSize="11sp" />
+                    android:letterSpacing="0.22"
+                    android:text="FEYS"
+                    android:textColor="@color/gold_antique"
+                    android:textSize="17sp" />
 
-                <!-- BPM + Countdown -->
+                <TextView
+                    android:id="@+id/txt_header_carian"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:letterSpacing="0.22"
+                    android:text="𐊠𐊨𐊰"
+                    android:textColor="#80D9BE82"
+                    android:textSize="10sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/btn_main_update"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:layout_marginEnd="6dp"
+                android:gravity="center"
+                android:paddingLeft="10dp"
+                android:paddingRight="10dp"
+                android:text="安装更新"
+                android:textColor="@color/gold_bright"
+                android:textSize="12sp"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/btn_toggle_overlay"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:layout_marginEnd="6dp"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingLeft="10dp"
+                android:paddingRight="10dp">
+
+                <View
+                    android:id="@+id/dot_overlay_indicator"
+                    android:layout_width="5dp"
+                    android:layout_height="5dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="@color/gold_antique"
+                    android:rotation="45" />
+
+                <TextView
+                    android:id="@+id/txt_overlay_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:text="悬浮窗"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <FrameLayout
+                android:id="@+id/btn_main_settings"
+                android:layout_width="30dp"
+                android:layout_height="30dp">
+
+                <ImageView
+                    android:layout_width="15dp"
+                    android:layout_height="15dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_gear_gold" />
+            </FrameLayout>
+        </LinearLayout>
+
+        <!-- 1px Antique Gold Top Hairline -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginLeft="20dp"
+            android:layout_marginRight="20dp"
+            android:background="@color/gold_divider" />
+
+        <!-- Hero Zone: M3 Elevated Cathedral Arch + 120 BPM + Diamond Beat Pips -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <FrameLayout
+                android:layout_width="310dp"
+                android:layout_height="226dp"
+                android:layout_gravity="center">
+
+                <io.feys.metronome.CathedralArchView
+                    android:id="@+id/arch_pendulum"
+                    android:layout_width="match_parent"
+                    android:layout_height="214dp"
+                    android:layout_gravity="top|center_horizontal" />
+
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:gravity="center"
-                    android:orientation="vertical">
+                    android:layout_gravity="bottom|center_horizontal"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical"
+                    android:paddingBottom="4dp">
 
-                    <LinearLayout
-                        android:id="@+id/row_main_bpm_tap"
+                    <TextView
+                        android:id="@+id/txt_main_bpm"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:gravity="bottom"
-                        android:orientation="horizontal"
-                        android:paddingLeft="12dp"
-                        android:paddingRight="12dp">
+                        android:includeFontPadding="false"
+                        android:paddingLeft="18dp"
+                        android:paddingRight="18dp"
+                        android:text="120"
+                        android:textColor="@color/text_primary"
+                        android:textSize="82sp" />
 
-                        <TextView
-                            android:id="@+id/txt_main_bpm"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:fontFamily="sans-serif-medium"
-                            android:text="120"
-                            android:textColor="@color/text_primary"
-                            android:textSize="62sp"
-                            android:textStyle="bold" />
+                    <!-- Diamond / 4-Point Star Beat Pips (Tap to cycle Accent / Normal / Mute) -->
+                    <LinearLayout
+                        android:id="@+id/main_beat_dots"
+                        android:layout_width="match_parent"
+                        android:layout_height="26dp"
+                        android:layout_marginTop="12dp"
+                        android:gravity="center"
+                        android:orientation="horizontal" />
 
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="6dp"
-                            android:layout_marginBottom="10dp"
-                            android:text="BPM"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="14sp" />
-                    </LinearLayout>
-
-                    <!-- Timer Countdown Status Row -->
+                    <!-- Quiet Countdown Row (Shown only when Timer != ∞) -->
                     <LinearLayout
                         android:id="@+id/row_main_countdown"
                         android:layout_width="wrap_content"
-                        android:layout_height="28dp"
-                        android:layout_marginTop="2dp"
+                        android:layout_height="24dp"
+                        android:layout_marginTop="6dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingLeft="10dp"
-                        android:paddingRight="10dp">
+                        android:visibility="gone">
 
                         <TextView
                             android:id="@+id/txt_main_countdown"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="持续播放 ∞"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="13sp" />
+                            android:letterSpacing="0.08"
+                            android:text="03:00"
+                            android:textColor="@color/gold_antique"
+                            android:textSize="14sp" />
 
                         <TextView
                             android:id="@+id/btn_main_reset_timer"
                             android:layout_width="wrap_content"
-                            android:layout_height="24dp"
+                            android:layout_height="22dp"
                             android:layout_marginStart="8dp"
                             android:gravity="center"
                             android:paddingLeft="8dp"
                             android:paddingRight="8dp"
                             android:text="重置"
-                            android:textColor="@color/accent_amber"
-                            android:textSize="11sp"
+                            android:textColor="@color/gold_bright"
+                            android:textSize="11.5sp"
                             android:visibility="gone" />
                     </LinearLayout>
                 </LinearLayout>
+            </FrameLayout>
+        </FrameLayout>
 
-                <!-- BPM Fine Adjust + Tap -->
+        <!-- Klimt Gold-Foil Band: -5  -1  TAP  +1  +5 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="16dp"
+            android:layout_marginRight="16dp"
+            android:orientation="vertical">
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="#A6DFC384" />
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="60dp">
+
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:alpha="0.88"
+                    android:contentDescription="@null"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/tex_klimt_gold_foil" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="#29080C14" />
+
                 <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
-                    android:layout_marginTop="12dp"
+                    android:layout_height="wrap_content"
                     android:gravity="center"
-                    android:orientation="horizontal">
+                    android:orientation="horizontal"
+                    android:padding="7dp">
 
                     <TextView
                         android:id="@+id/btn_bpm_m5"
                         android:layout_width="0dp"
-                        android:layout_height="38dp"
+                        android:layout_height="46dp"
                         android:layout_marginEnd="6dp"
                         android:layout_weight="1"
                         android:gravity="center"
+                        android:includeFontPadding="false"
                         android:text="-5"
-                        android:textColor="@color/text_primary"
-                        android:textSize="14sp" />
+                        android:textColor="@color/text_secondary"
+                        android:textSize="21sp" />
 
                     <TextView
                         android:id="@+id/btn_bpm_m1"
                         android:layout_width="0dp"
-                        android:layout_height="38dp"
+                        android:layout_height="46dp"
                         android:layout_marginEnd="6dp"
                         android:layout_weight="1"
                         android:gravity="center"
+                        android:includeFontPadding="false"
                         android:text="-1"
-                        android:textColor="@color/text_primary"
-                        android:textSize="14sp" />
+                        android:textColor="@color/text_secondary"
+                        android:textSize="21sp" />
 
                     <TextView
                         android:id="@+id/btn_tap_tempo"
                         android:layout_width="0dp"
-                        android:layout_height="38dp"
+                        android:layout_height="46dp"
                         android:layout_marginEnd="6dp"
-                        android:layout_weight="1.3"
+                        android:layout_weight="1"
                         android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="0.12"
                         android:text="TAP"
-                        android:textColor="@color/accent_amber"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
+                        android:textColor="@color/gold_bright"
+                        android:textSize="17sp" />
 
                     <TextView
                         android:id="@+id/btn_bpm_p1"
                         android:layout_width="0dp"
-                        android:layout_height="38dp"
+                        android:layout_height="46dp"
                         android:layout_marginEnd="6dp"
                         android:layout_weight="1"
                         android:gravity="center"
+                        android:includeFontPadding="false"
                         android:text="+1"
-                        android:textColor="@color/text_primary"
-                        android:textSize="14sp" />
+                        android:textColor="@color/text_secondary"
+                        android:textSize="21sp" />
 
                     <TextView
                         android:id="@+id/btn_bpm_p5"
                         android:layout_width="0dp"
-                        android:layout_height="38dp"
+                        android:layout_height="46dp"
                         android:layout_weight="1"
                         android:gravity="center"
+                        android:includeFontPadding="false"
                         android:text="+5"
-                        android:textColor="@color/text_primary"
-                        android:textSize="14sp" />
+                        android:textColor="@color/text_secondary"
+                        android:textSize="21sp" />
                 </LinearLayout>
+            </FrameLayout>
 
-                <SeekBar
-                    android:id="@+id/seek_main_bpm"
-                    android:layout_width="match_parent"
-                    android:layout_height="34dp"
-                    android:layout_marginTop="8dp"
-                    android:max="170"
-                    android:progress="90"
-                    android:progressTint="@color/accent_amber"
-                    android:thumbTint="@color/accent_amber" />
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="#A6DFC384" />
+        </LinearLayout>
 
-                <!-- Big Play / Pause Button -->
-                <TextView
-                    android:id="@+id/btn_main_play"
-                    android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:layout_marginTop="10dp"
-                    android:gravity="center"
-                    android:text="▶  开始节拍"
-                    android:textColor="#FFFFFFFF"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
+        <!-- Flat Diamond-Eye Slider + 3-Slot Classical Triptych + Inline Drawer -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingLeft="20dp"
+            android:paddingTop="12dp"
+            android:paddingRight="20dp">
 
-            <!-- Rhythm, Timer & Sound Card -->
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="@drawable/bg_panel_card"
-                android:orientation="vertical"
-                android:padding="14dp">
+                android:layout_height="32dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-                <!-- Meter -->
                 <TextView
+                    android:id="@+id/txt_slider_min"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="拍号"
+                    android:includeFontPadding="false"
+                    android:text="30"
+                    android:textColor="#E6D4DFEE"
+                    android:textSize="18sp" />
+
+                <io.feys.metronome.FlatDiamondSeekBar
+                    android:id="@+id/seek_main_bpm"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="8dp"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1" />
+
+                <TextView
+                    android:id="@+id/txt_slider_max"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:text="200"
+                    android:textColor="#E6D4DFEE"
+                    android:textSize="18sp" />
+            </LinearLayout>
+
+            <!-- 3-Slot Classical Triptych: Meter · Subdivision · Timer -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="38dp"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/slot_meter"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:text="4/4"
                     android:textColor="@color/text_secondary"
-                    android:textSize="12sp" />
+                    android:textSize="17sp" />
+
+                <TextView
+                    android:id="@+id/slot_sub"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:text="四分"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="14.5sp" />
+
+                <TextView
+                    android:id="@+id/slot_timer"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:text="∞"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="17sp" />
+            </LinearLayout>
+
+            <!-- Inline Pop-Open Drawer (Meter / Subdivision / Timer) -->
+            <FrameLayout
+                android:id="@+id/panel_inline_drawer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_panel_card"
+                android:padding="7dp"
+                android:visibility="gone">
 
                 <LinearLayout
                     android:id="@+id/row_meter_chips"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:orientation="horizontal" />
-
-                <!-- Subdivision -->
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:text="细分（Subdivision）"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp" />
+                    android:orientation="horizontal"
+                    android:visibility="gone" />
 
                 <LinearLayout
                     android:id="@+id/row_sub_chips"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:orientation="horizontal" />
+                    android:orientation="horizontal"
+                    android:visibility="gone" />
 
-                <!-- Practice Timer -->
+                <LinearLayout
+                    android:id="@+id/row_timer_chips"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:visibility="gone" />
+            </FrameLayout>
+        </LinearLayout>
+
+        <!-- Bottom Tier-1 Pointed-Ear Obsidian Plaque CTA -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingLeft="24dp"
+            android:paddingTop="14dp"
+            android:paddingRight="24dp"
+            android:paddingBottom="26dp">
+
+            <io.feys.metronome.PlaqueCtaView
+                android:id="@+id/btn_main_play"
+                android:layout_width="match_parent"
+                android:layout_height="52dp" />
+        </FrameLayout>
+    </LinearLayout>
+
+    <!-- Layer 4: Full-Screen Translucent Settings Overlay (Volume + TAP Auto-Play + Updater) -->
+    <LinearLayout
+        android:id="@+id/panel_settings"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#E8050A14"
+        android:clickable="true"
+        android:fitsSystemWindows="true"
+        android:focusable="true"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <!-- Settings Top Bar -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:background="@color/bg_screen"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="20dp"
+            android:paddingRight="20dp">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="bottom"
+                android:orientation="horizontal">
+
                 <TextView
+                    android:id="@+id/txt_settings_brand"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:text="定时自动停止（不设则持续）"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp" />
+                    android:letterSpacing="0.22"
+                    android:text="FEYS"
+                    android:textColor="@color/gold_antique"
+                    android:textSize="17sp" />
 
-                <HorizontalScrollView
+                <TextView
+                    android:id="@+id/txt_settings_title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:letterSpacing="0.15"
+                    android:text="· 设置"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <FrameLayout
+                android:id="@+id/btn_close_settings"
+                android:layout_width="30dp"
+                android:layout_height="30dp">
+
+                <ImageView
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_close_x" />
+            </FrameLayout>
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginLeft="20dp"
+            android:layout_marginRight="20dp"
+            android:background="#7ADFC384" />
+
+        <!-- Settings Flat Card -->
+        <LinearLayout
+            android:id="@+id/card_settings_body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="16dp"
+            android:layout_marginTop="16dp"
+            android:layout_marginRight="16dp"
+            android:background="@drawable/bg_panel_card"
+            android:clickable="true"
+            android:focusable="true"
+            android:orientation="vertical">
+
+            <!-- Section 1: Independent Volume (Moved cleanly from Home) -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:scrollbars="none">
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                    <LinearLayout
-                        android:id="@+id/row_timer_chips"
+                    <TextView
+                        android:id="@+id/lbl_set_volume"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:letterSpacing="0.06"
+                        android:text="独立音量"
+                        android:textColor="@color/text_primary"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:id="@+id/txt_main_volume"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal" />
-                </HorizontalScrollView>
+                        android:text="85%"
+                        android:textColor="@color/gold_antique"
+                        android:textSize="17sp" />
+                </LinearLayout>
 
-                <!-- TAP Auto-Play Toggle -->
                 <LinearLayout
-                    android:id="@+id/row_tap_autoplay"
+                    android:layout_width="match_parent"
+                    android:layout_height="30dp"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/txt_vol_min"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="0"
+                        android:textColor="@color/text_muted"
+                        android:textSize="14sp" />
+
+                    <io.feys.metronome.FlatDiamondSeekBar
+                        android:id="@+id/seek_main_volume"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="8dp"
+                        android:layout_marginEnd="8dp"
+                        android:layout_weight="1" />
+
+                    <TextView
+                        android:id="@+id/txt_vol_max"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="100"
+                        android:textColor="@color/text_muted"
+                        android:textSize="14sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/lbl_set_volume_desc"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="仅调节节拍器木鱼音量，不干扰视频/伴奏媒体音量。"
+                    android:textColor="@color/text_muted"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="#38DFC384" />
+
+            <!-- Section 2: TAP Auto-Play Toggle -->
+            <LinearLayout
+                android:id="@+id/row_tap_autoplay"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="16dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/lbl_set_tap"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:letterSpacing="0.06"
+                        android:text="TAP 自动起拍"
+                        android:textColor="@color/text_primary"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:id="@+id/lbl_set_tap_desc"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:text="暂停时连按 TAP 自动入拍校准"
+                        android:textColor="@color/text_muted"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/btn_toggle_tap_autoplay"
+                    android:layout_width="56dp"
+                    android:layout_height="30dp"
+                    android:layout_marginStart="12dp"
+                    android:gravity="center"
+                    android:text="开启"
+                    android:textColor="@color/gold_bright"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="#38DFC384" />
+
+            <!-- Section 3: Version & GitHub Updater -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
@@ -403,72 +675,101 @@
                         android:orientation="vertical">
 
                         <TextView
+                            android:id="@+id/lbl_set_upd"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="TAP 自动起拍播放"
+                            android:letterSpacing="0.06"
+                            android:text="版本与更新"
                             android:textColor="@color/text_primary"
-                            android:textSize="13sp" />
+                            android:textSize="15sp" />
 
                         <TextView
+                            android:id="@+id/txt_version"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="暂停时首次按 TAP 记为第 1 拍，自动校准速度循环"
-                            android:textColor="#889AA3B2"
-                            android:textSize="11sp" />
+                            android:text="版本号：dev"
+                            android:textColor="@color/text_muted"
+                            android:textSize="12.5sp" />
                     </LinearLayout>
 
                     <TextView
-                        android:id="@+id/btn_toggle_tap_autoplay"
-                        android:layout_width="54dp"
-                        android:layout_height="28dp"
-                        android:layout_marginStart="8dp"
+                        android:id="@+id/btn_update_action"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
                         android:gravity="center"
-                        android:text="开"
-                        android:textColor="@color/text_primary"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
+                        android:paddingLeft="14dp"
+                        android:paddingRight="14dp"
+                        android:text="检查更新"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="13sp" />
                 </LinearLayout>
 
-                <!-- Independent Volume -->
+                <!-- Diamond Checkbox for Auto-Update -->
                 <LinearLayout
+                    android:id="@+id/row_auto_update"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="14dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
+                    <FrameLayout
+                        android:id="@+id/box_auto_update"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp">
+
+                        <View
+                            android:id="@+id/dot_auto_update"
+                            android:layout_width="6dp"
+                            android:layout_height="6dp"
+                            android:layout_gravity="center"
+                            android:background="@color/gold_antique"
+                            android:rotation="45" />
+                    </FrameLayout>
+
                     <TextView
+                        android:id="@+id/lbl_auto_update"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="独立音量"
+                        android:layout_marginStart="10dp"
+                        android:text="启动时自动检查 GitHub 更新"
                         android:textColor="@color/text_secondary"
-                        android:textSize="12sp" />
-
-                    <SeekBar
-                        android:id="@+id/seek_main_volume"
-                        android:layout_width="0dp"
-                        android:layout_height="30dp"
-                        android:layout_marginStart="8dp"
-                        android:layout_marginEnd="6dp"
-                        android:layout_weight="1"
-                        android:max="100"
-                        android:progress="85"
-                        android:progressTint="@color/accent_green"
-                        android:thumbTint="@color/accent_green" />
-
-                    <TextView
-                        android:id="@+id/txt_main_volume"
-                        android:layout_width="36dp"
-                        android:layout_height="wrap_content"
-                        android:gravity="end"
-                        android:text="85%"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="12sp" />
+                        android:textSize="13sp" />
                 </LinearLayout>
+
+                <!-- Update Proxy Input -->
+                <TextView
+                    android:id="@+id/lbl_update_proxy"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:text="更新代理（可选，留空直连）"
+                    android:textColor="@color/text_muted"
+                    android:textSize="12sp" />
+
+                <EditText
+                    android:id="@+id/input_update_proxy"
+                    android:layout_width="match_parent"
+                    android:layout_height="38dp"
+                    android:layout_marginTop="6dp"
+                    android:hint="http://127.0.0.1:7890"
+                    android:inputType="textUri"
+                    android:paddingLeft="10dp"
+                    android:paddingRight="10dp"
+                    android:singleLine="true"
+                    android:textColor="@color/text_primary"
+                    android:textColorHint="#55C8D4E4"
+                    android:textSize="12.5sp" />
             </LinearLayout>
-
         </LinearLayout>
-    </ScrollView>
 
-</LinearLayout>
+        <!-- Clickable Bottom Space to Dismiss Settings -->
+        <View
+            android:id="@+id/settings_dismiss_area"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+    </LinearLayout>
+
+</FrameLayout>
