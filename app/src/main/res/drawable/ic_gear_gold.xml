@@ -4,13 +4,15 @@
     android:height="16dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
+    <!-- Precision 8-tooth clockwork gear outer silhouette -->
     <path
-        android:pathData="M12,8.5A3.5,3.5 0 1,0 12,15.5A3.5,3.5 0 1,0 12,8.5Z"
+        android:pathData="M18.57,10.66 L21.41,10.68 L21.41,13.32 L18.57,13.34 L17.59,15.70 L19.59,17.72 L17.72,19.59 L15.70,17.59 L13.34,18.57 L13.32,21.41 L10.68,21.41 L10.66,18.57 L8.30,17.59 L6.28,19.59 L4.41,17.72 L6.41,15.70 L5.43,13.34 L2.59,13.32 L2.59,10.68 L5.43,10.66 L6.41,8.30 L4.41,6.28 L6.28,4.41 L8.30,6.41 L10.66,5.43 L10.68,2.59 L13.32,2.59 L13.34,5.43 L15.70,6.41 L17.72,4.41 L19.59,6.28 L17.59,8.30 Z"
         android:strokeColor="#FFC8D4E4"
-        android:strokeWidth="1.7" />
+        android:strokeLineJoin="miter"
+        android:strokeWidth="1.55" />
+    <!-- Inner circular axle hole -->
     <path
-        android:pathData="M12,2.5V5.2M12,18.8V21.5M2.5,12H5.2M18.8,12H21.5M5.3,5.3L7.2,7.2M16.8,16.8L18.7,18.7M18.7,5.3L16.8,7.2M7.2,16.8L5.3,18.7"
+        android:pathData="M12,9 A3,3 0 1,0 12,15 A3,3 0 1,0 12,9 Z"
         android:strokeColor="#FFC8D4E4"
-        android:strokeLineCap="square"
-        android:strokeWidth="1.7" />
+        android:strokeWidth="1.55" />
 </vector>
